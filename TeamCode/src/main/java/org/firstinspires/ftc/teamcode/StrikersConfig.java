@@ -39,7 +39,7 @@ public class StrikersConfig {
 
     public static String SHIFTER_SERVO = "shifterServo";
     public static double SHIFTER_OPEN_POSITION = 0.25;    // Shifter Open position (Nectar)
-    public static double SHIFTER_CLOSED_POSITION = 0.95;  // Shifter Closed position (Pollen)
+    public static double SHIFTER_CLOSED_POSITION = 0.85;  // Shifter Closed position (Pollen)
 
     // --- Turret Motor Configuration ---
     public static String TURRET_NAME = "turret";
