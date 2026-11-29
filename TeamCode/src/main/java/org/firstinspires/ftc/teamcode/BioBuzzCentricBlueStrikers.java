@@ -32,6 +32,7 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
     private final ElapsedTime gateOpenTimer = new ElapsedTime();
     private boolean isGateOpen = false;                 // false = Closed, true = Open
     private boolean isShifterOpen = false;              // false = Closed, true = Open
+    private boolean wasAimEngaged = false;               // was the auto-aim bumper held last loop (to freeze the turret on release)
     private double targetTurretAngle = 0.0;             // Target angle in degrees (-90.0 to +90.0)
     private double smoothedTargetRPM = 0.0;             // Slew-rate filtered target RPM
     private IntakeMode intakeMode = IntakeMode.STOPPED;
@@ -148,6 +149,8 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
         boolean lastIntakeBState = false;
         boolean lastShifterAState = false;
         boolean lastShooterYState = false;
+        boolean lastShooterXState = false;
+        boolean lowRpmMode = false; // toggled by G2.X: true = flywheel held at FLYWHEEL_LOW_RPM
         double lastIntakePower = Double.NaN;
 
         while (opModeIsActive()) {
@@ -261,9 +264,13 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
                 if (Math.abs(visionSubsystem.getTxError()) > LimelightShooterSubsystem.AIM_DEADBAND_DEG) {
                     targetTurretAngle = visionSubsystem.getTurretTargetAngle(currentTurretAngle);
                 }
-            } else {
-                targetTurretAngle = 0.0; // Center home position when target is not visible or auto-aim is OFF
+            } else if (isAutoAimEngaged) {
+                targetTurretAngle = 0.0; // auto-aim held but no tag in view: center home
+            } else if (wasAimEngaged) {
+                targetTurretAngle = currentTurretAngle; // auto-aim just released: freeze the turret right where it is
             }
+            // auto-aim OFF (and not just released): targetTurretAngle is left unchanged, so the turret stays put
+            wasAimEngaged = isAutoAimEngaged;
             targetTurretAngle = Range.clip(targetTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
 
             int targetTurretTicks = (int) Math.round(targetTurretAngle * ticksPerDegree);
@@ -271,6 +278,10 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             turret.setPower(StrikersConfig.TURRET_MAX_POWER);
 
             // --- Shooter Flywheel Control (Gamepad 2: Y = Toggle ON/OFF) ---
+            if (gamepad2.x && !lastShooterXState) {
+                lowRpmMode = !lowRpmMode; // X toggles: 1st press = FLYWHEEL_LOW_RPM (1280), next press = back to the original RPM
+            }
+            lastShooterXState = gamepad2.x;
             if (gamepad2.y && !lastShooterYState) {
                 StrikersConfig.FLYWHEEL_ENABLED = !StrikersConfig.FLYWHEEL_ENABLED;
             }
@@ -292,7 +303,7 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             double boostedTargetRPM = currentTargetRPM + (Math.min(shotCount, MAX_SHOT_BOOSTS) * RPM_BOOST_PER_SHOT);
 
             // Target RPM Slew Rate Limiter to eliminate momentum overshoot
-            double desiredRPM = StrikersConfig.FLYWHEEL_ENABLED ? boostedTargetRPM : 0.0;
+            double desiredRPM = StrikersConfig.FLYWHEEL_ENABLED ? (lowRpmMode ? StrikersConfig.FLYWHEEL_LOW_RPM : boostedTargetRPM) : 0.0;
             double maxRPMChangePerLoop = 60.0;
             smoothedTargetRPM += Range.clip(desiredRPM - smoothedTargetRPM, -maxRPMChangePerLoop, maxRPMChangePerLoop);
 
@@ -339,6 +350,10 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
                     targetTurretAngle, currentTurretAngle, turret.getCurrentPosition());
             telemetry.addData("Shooter Flywheel (G2.Y)", StrikersConfig.FLYWHEEL_ENABLED ? "RUNNING (Target: %.0f RPM | Shot #%d Boost: +%.0f RPM)" : "STOPPED",
                     boostedTargetRPM, shotCount, Math.min(shotCount, MAX_SHOT_BOOSTS) * RPM_BOOST_PER_SHOT);
+            // Numeric values so FTC Dashboard can graph target vs measured RPM (use these two lines in the Graph view)
+            telemetry.addData("Flywheel RPM mode (G2.X)", lowRpmMode ? "LOW (G2.X again = normal)" : "NORMAL");
+            telemetry.addData("Target RPM", smoothedTargetRPM);
+            telemetry.addData("Measured RPM", actualRPM1);
             telemetry.addData("Shooter Motors Measured", "M1: %.1f RPM | M2: %.1f RPM (Synced Velocity)", actualRPM1, actualRPM2);
 
             telemetry.update();

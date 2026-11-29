@@ -55,6 +55,7 @@ public class StrikersConfig {
     public static String MOTOR_2_NAME = "flyWheel2";
     public static double FLYWHEEL_OPEN_RPM = 2575.0;     // Manual RPM when shifter is OPEN / Nectar mode
     public static double FLYWHEEL_CLOSED_RPM = 2400.0;   // Manual RPM when shifter is CLOSED / Pollen mode
+    public static double FLYWHEEL_LOW_RPM = 1280.0;      // Gamepad 2 X toggles the flywheel between this RPM and the normal RPM
     public static double TICKS_PER_REV = 28.0;         // GoBILDA 6000 RPM motor encoder resolution
     public static boolean MOTOR_1_REVERSED = false;    // Set true if motor 1 spins opposite
     public static boolean MOTOR_2_REVERSED = true;     // Set true if motor 2 spins opposite to motor 1
