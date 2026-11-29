@@ -16,7 +16,7 @@ public class StrikersConfig {
     public static String LEFT_BACK_NAME = "leftBack";
     public static String RIGHT_FRONT_NAME = "rightFront";
     public static String RIGHT_BACK_NAME = "rightBack";
-    public static double DRIVE_POWER_SCALE = 1.0;
+    public static double DRIVE_POWER_SCALE = 1.3;
     public static boolean INVERT_DRIVE_Y = false;        // Standard drive direction (Push Up = Forward)
     public static boolean INVERT_STRAFE_X = false;       // Standard strafe direction (Push Right = Strafe Right)
     public static boolean INVERT_TURN_JOYSTICK = false; // Reversed turning (rx = right_stick_x)
