@@ -55,6 +55,12 @@ public class StrikersConfig {
     public static String MOTOR_2_NAME = "flyWheel2";
     public static double FLYWHEEL_OPEN_RPM = 2575.0;     // Manual RPM when shifter is OPEN / Nectar mode
     public static double FLYWHEEL_CLOSED_RPM = 2400.0;   // Manual RPM when shifter is CLOSED / Pollen mode
+    // Flywheel velocity PIDF (teleop setVelocity). Tune live in FTC Dashboard: set F first, then raise P until it oscillates and back off ~30%.
+    // F = 32767 / max ticks per second = 32767 / (6000 / 60 * 28) = 11.7
+    public static double FLYWHEEL_P = 1.2;
+    public static double FLYWHEEL_I = 0.0;
+    public static double FLYWHEEL_D = 0.0;
+    public static double FLYWHEEL_F = 11.7;
     public static double FLYWHEEL_LOW_RPM = 1280.0;      // Gamepad 2 X toggles the flywheel between this RPM and the normal RPM
     public static double TICKS_PER_REV = 28.0;         // GoBILDA 6000 RPM motor encoder resolution
     public static boolean MOTOR_1_REVERSED = false;    // Set true if motor 1 spins opposite

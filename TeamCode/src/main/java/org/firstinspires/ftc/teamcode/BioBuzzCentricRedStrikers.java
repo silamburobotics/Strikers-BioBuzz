@@ -145,6 +145,9 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
         boolean lastShifterAState = false;
         boolean lastShooterYState = false;
         boolean lastShooterXState = false;
+        double lastFlywheelP = Double.NaN, lastFlywheelI = Double.NaN, lastFlywheelD = Double.NaN, lastFlywheelF = Double.NaN;
+        double[] rpmHistory = new double[3]; // last 3 measured RPM readings (averaged for the graph)
+        int rpmHistoryIndex = 0;
         boolean lowRpmMode = false; // toggled by G2.X: true = flywheel held at FLYWHEEL_LOW_RPM
         double lastIntakePower = Double.NaN;
 
@@ -302,6 +305,15 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             double maxRPMChangePerLoop = 60.0;
             smoothedTargetRPM += Range.clip(desiredRPM - smoothedTargetRPM, -maxRPMChangePerLoop, maxRPMChangePerLoop);
 
+            // Flywheel velocity PIDF from the config (re-applied only when you change a value in Dashboard)
+            if (StrikersConfig.FLYWHEEL_P != lastFlywheelP || StrikersConfig.FLYWHEEL_I != lastFlywheelI
+                    || StrikersConfig.FLYWHEEL_D != lastFlywheelD || StrikersConfig.FLYWHEEL_F != lastFlywheelF) {
+                shooter1.setVelocityPIDFCoefficients(StrikersConfig.FLYWHEEL_P, StrikersConfig.FLYWHEEL_I,
+                        StrikersConfig.FLYWHEEL_D, StrikersConfig.FLYWHEEL_F);
+                lastFlywheelP = StrikersConfig.FLYWHEEL_P; lastFlywheelI = StrikersConfig.FLYWHEEL_I;
+                lastFlywheelD = StrikersConfig.FLYWHEEL_D; lastFlywheelF = StrikersConfig.FLYWHEEL_F;
+            }
+
             // Master-Slave Synchronized Flywheel Control (M1 closed-loop, M2 follows M1 power)
             if (smoothedTargetRPM > 50.0) {
                 double targetTPS = (smoothedTargetRPM / 60.0) * StrikersConfig.TICKS_PER_REV;
@@ -314,6 +326,9 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
 
             double actualTPS1 = shooter1.getVelocity();
             double actualRPM1 = Math.abs((actualTPS1 * 60.0) / StrikersConfig.TICKS_PER_REV);
+            rpmHistory[rpmHistoryIndex] = actualRPM1;
+            rpmHistoryIndex = (rpmHistoryIndex + 1) % rpmHistory.length;
+            double avgRPM = (rpmHistory[0] + rpmHistory[1] + rpmHistory[2]) / 3.0; // smooths the coarse encoder steps (graph only)
 
             // ==========================================
             // TELEMETRY
@@ -345,7 +360,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             // Numeric values so FTC Dashboard can graph target vs measured RPM (use these two lines in the Graph view)
             telemetry.addData("Flywheel RPM mode (G2.X)", lowRpmMode ? "LOW (G2.X again = normal)" : "NORMAL");
             telemetry.addData("Target RPM", smoothedTargetRPM);
-            telemetry.addData("Measured RPM", actualRPM1);
+            telemetry.addData("Measured RPM", avgRPM);
             telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2 (Slave): Synced (%.0f%% Pwr)",
                     actualRPM1, shooter2.getPower() * 100.0);
 
