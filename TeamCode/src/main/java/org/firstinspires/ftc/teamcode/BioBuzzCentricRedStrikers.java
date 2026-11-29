@@ -262,6 +262,13 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             }
             // auto-aim OFF (and not just released): targetTurretAngle is left unchanged, so the turret stays put
             wasAimEngaged = isAutoAimEngaged;
+            // Manual turret control with the joystick (same as BioBuzzMainTeleOp): Gamepad 2 right stick X, or Gamepad 1 right stick X while the G1 right trigger is held.
+            // Works with or without auto-aim; the stick nudges the target angle.
+            double turretStickX = (Math.abs(gamepad2.right_stick_x) > 0.1) ? gamepad2.right_stick_x
+                    : ((Math.abs(gamepad1.right_stick_x) > 0.1 && gamepad1.right_trigger > 0.3) ? gamepad1.right_stick_x : 0.0);
+            if (Math.abs(turretStickX) > 0.1) {
+                targetTurretAngle += turretStickX * 1.5;
+            }
             targetTurretAngle = Range.clip(targetTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
 
             int targetTurretTicks = (int) Math.round(targetTurretAngle * ticksPerDegree);
