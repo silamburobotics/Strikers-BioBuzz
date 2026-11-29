@@ -37,11 +37,6 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
     private double smoothedTargetRPM = 0.0;             // Slew-rate filtered target RPM
     private IntakeMode intakeMode = IntakeMode.STOPPED;
 
-    // Shot RPM Boost (+500 RPM per shot)
-    private int shotCount = 0;
-    public static double RPM_BOOST_PER_SHOT = 500.0;
-    public static int MAX_SHOT_BOOSTS = 3;              // Cap boost at +1500 RPM max
-
     // Hardcoded BLUE Alliance
     private final boolean isRedAlliance = false;
 
@@ -227,15 +222,11 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             // GAMEPAD 2: GATE, SHIFTER & SHOOTER
             // ==========================================
 
-            // --- Axon Gate Servo (hold G2.B = Open, release = Close; G2.X resets shot count boost) ---
+            // --- Axon Gate Servo (hold G2.B = Open, release = Close; G2.X does nothing) ---
             boolean wasGateOpen = isGateOpen;
             isGateOpen = gamepad2.b;
             if (isGateOpen && !wasGateOpen) {
                 gateOpenTimer.reset(); // gate just started opening: begin the kick
-                shotCount++;           // increment shot count for +500 RPM step-up boost
-            }
-            if (gamepad2.x) {
-                shotCount = 0;         // reset shot boost count back to 0
             }
             double targetGatePos;
             if (!isGateOpen) {
@@ -290,7 +281,7 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
             shooter2.setDirection(StrikersConfig.MOTOR_2_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
-            // Dynamic distance-based flywheel RPM calculation + Shot Boost
+            // Dynamic distance-based flywheel RPM calculation
             double manualBaseRPM = isShifterOpen ? StrikersConfig.FLYWHEEL_OPEN_RPM : StrikersConfig.FLYWHEEL_CLOSED_RPM;
             double currentTargetRPM;
             if (isAutoAimEngaged && visionSubsystem.isTargetVisible()) {
@@ -299,19 +290,16 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
                 currentTargetRPM = manualBaseRPM;
             }
 
-            // Apply +500 RPM per shot step-up boost
-            double boostedTargetRPM = currentTargetRPM + (Math.min(shotCount, MAX_SHOT_BOOSTS) * RPM_BOOST_PER_SHOT);
-
             // Target RPM Slew Rate Limiter to eliminate momentum overshoot
-            double desiredRPM = StrikersConfig.FLYWHEEL_ENABLED ? (lowRpmMode ? StrikersConfig.FLYWHEEL_LOW_RPM : boostedTargetRPM) : 0.0;
+            double desiredRPM = StrikersConfig.FLYWHEEL_ENABLED ? (lowRpmMode ? StrikersConfig.FLYWHEEL_LOW_RPM : currentTargetRPM) : 0.0;
             double maxRPMChangePerLoop = 60.0;
             smoothedTargetRPM += Range.clip(desiredRPM - smoothedTargetRPM, -maxRPMChangePerLoop, maxRPMChangePerLoop);
 
-            // Synchronized Dual Flywheel Velocity Control (both motors closed-loop PID)
+            // Master-Slave Synchronized Flywheel Control (M1 closed-loop, M2 follows M1 power)
             if (smoothedTargetRPM > 50.0) {
                 double targetTPS = (smoothedTargetRPM / 60.0) * StrikersConfig.TICKS_PER_REV;
                 shooter1.setVelocity(targetTPS);
-                shooter2.setVelocity(targetTPS);
+                shooter2.setPower(shooter1.getPower());
             } else {
                 shooter1.setPower(0.0);
                 shooter2.setPower(0.0);
@@ -319,8 +307,6 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
 
             double actualTPS1 = shooter1.getVelocity();
             double actualRPM1 = Math.abs((actualTPS1 * 60.0) / StrikersConfig.TICKS_PER_REV);
-            double actualTPS2 = shooter2.getVelocity();
-            double actualRPM2 = Math.abs((actualTPS2 * 60.0) / StrikersConfig.TICKS_PER_REV);
 
             // ==========================================
             // TELEMETRY
@@ -348,13 +334,13 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
                     isAutoAimEngaged ? "ACTIVE" : "OFF (Center Home)");
             telemetry.addData("Turret Angle", "Target: %.1f° | Current: %.1f° (%d ticks)",
                     targetTurretAngle, currentTurretAngle, turret.getCurrentPosition());
-            telemetry.addData("Shooter Flywheel (G2.Y)", StrikersConfig.FLYWHEEL_ENABLED ? "RUNNING (Target: %.0f RPM | Shot #%d Boost: +%.0f RPM)" : "STOPPED",
-                    boostedTargetRPM, shotCount, Math.min(shotCount, MAX_SHOT_BOOSTS) * RPM_BOOST_PER_SHOT);
+            telemetry.addData("Shooter Flywheel (G2.Y)", StrikersConfig.FLYWHEEL_ENABLED ? "RUNNING (Target: %.0f RPM)" : "STOPPED", currentTargetRPM);
             // Numeric values so FTC Dashboard can graph target vs measured RPM (use these two lines in the Graph view)
             telemetry.addData("Flywheel RPM mode (G2.X)", lowRpmMode ? "LOW (G2.X again = normal)" : "NORMAL");
             telemetry.addData("Target RPM", smoothedTargetRPM);
             telemetry.addData("Measured RPM", actualRPM1);
-            telemetry.addData("Shooter Motors Measured", "M1: %.1f RPM | M2: %.1f RPM (Synced Velocity)", actualRPM1, actualRPM2);
+            telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2 (Slave): Synced (%.0f%% Pwr)",
+                    actualRPM1, shooter2.getPower() * 100.0);
 
             telemetry.update();
         }
