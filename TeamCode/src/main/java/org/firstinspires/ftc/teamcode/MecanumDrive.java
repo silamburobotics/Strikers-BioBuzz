@@ -76,19 +76,19 @@ MecanumDrive {
         public double kA = 0.00006;
 
         // path profile parameters (in inches)
-        // speed-up test "step 2" (was 42.5 / -25.5 / 42.5, itself reduced 15% from the original 50 / -30 / 50). Autonomous only; the teleops do not use this class.
-        public double maxWheelVel = 55.0;
-        public double minProfileAccel = -45.0;
-        public double maxProfileAccel = 55.0;
+        // reduced 15% from the original 50 / -30 / 50 (autonomous only; the teleops do not use this class)
+        public double maxWheelVel = 42.5;
+        public double minProfileAccel = -25.5;
+        public double maxProfileAccel = 42.5;
 
-        // turn profile parameters (in radians). Step 2 = PI * 1.1 (was PI * 0.85, itself reduced 15% from the original Math.PI)
-        public double maxAngVel = Math.PI * 1.1; // shared with path
-        public double maxAngAccel = Math.PI * 1.1;
+        // turn profile parameters (in radians), reduced 15% from the original Math.PI
+        public double maxAngVel = Math.PI * 0.85; // shared with path
+        public double maxAngAccel = Math.PI * 0.85;
 
         // path controller gains
-        public double axialGain = 5.0;
-        public double lateralGain = 5.0;
-        public double headingGain = 7.0; // shared with turn
+        public double axialGain = 4.0;
+        public double lateralGain = 4.0;
+        public double headingGain = 6.0; // shared with turn
 
         public double axialVelGain = 0.0;
         public double lateralVelGain = 0.0;

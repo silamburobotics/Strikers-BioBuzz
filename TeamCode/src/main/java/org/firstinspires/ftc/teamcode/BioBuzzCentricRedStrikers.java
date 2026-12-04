@@ -32,7 +32,6 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
     private final ElapsedTime gateOpenTimer = new ElapsedTime();
     private boolean isGateOpen = false;                 // false = Closed, true = Open
     private boolean isShifterOpen = false;              // false = Closed, true = Open
-    private boolean wasAimEngaged = false;               // was the auto-aim bumper held last loop (to freeze the turret on release)
     private double targetTurretAngle = 0.0;             // Target angle in degrees (-90.0 to +90.0)
     private double smoothedTargetRPM = 0.0;             // Slew-rate filtered target RPM
     private IntakeMode intakeMode = IntakeMode.STOPPED;
@@ -144,11 +143,6 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
         boolean lastIntakeBState = false;
         boolean lastShifterAState = false;
         boolean lastShooterYState = false;
-        boolean lastShooterXState = false;
-        double lastFlywheelP = Double.NaN, lastFlywheelI = Double.NaN, lastFlywheelD = Double.NaN, lastFlywheelF = Double.NaN;
-        double[] rpmHistory = new double[3]; // last 3 measured RPM readings (averaged for the graph)
-        int rpmHistoryIndex = 0;
-        boolean lowRpmMode = false; // toggled by G2.X: true = flywheel held at FLYWHEEL_LOW_RPM
         double lastIntakePower = Double.NaN;
 
         while (opModeIsActive()) {
@@ -198,10 +192,6 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
                 intakePower = StrikersConfig.INTAKE_POWER;
             } else if (intakeMode == IntakeMode.REVERSE) {
                 intakePower = -StrikersConfig.INTAKE_POWER;
-            }
-            if (gamepad2.b) {
-                // gate is open (G2.B held): slow the intake down to 0.3
-                intakePower = Math.signum(intakePower) * Math.min(Math.abs(intakePower), StrikersConfig.GATE_OPEN_INTAKE_POWER);
             }
 
             if (intakePower != lastIntakePower) {
@@ -258,19 +248,8 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
                 if (Math.abs(visionSubsystem.getTxError()) > LimelightShooterSubsystem.AIM_DEADBAND_DEG) {
                     targetTurretAngle = visionSubsystem.getTurretTargetAngle(currentTurretAngle);
                 }
-            } else if (isAutoAimEngaged) {
-                targetTurretAngle = 0.0; // auto-aim held but no tag in view: center home
-            } else if (wasAimEngaged) {
-                targetTurretAngle = currentTurretAngle; // auto-aim just released: freeze the turret right where it is
-            }
-            // auto-aim OFF (and not just released): targetTurretAngle is left unchanged, so the turret stays put
-            wasAimEngaged = isAutoAimEngaged;
-            // Manual turret control with the joystick (same as BioBuzzMainTeleOp): Gamepad 2 right stick X, or Gamepad 1 right stick X while the G1 right trigger is held.
-            // Works with or without auto-aim; the stick nudges the target angle.
-            double turretStickX = (Math.abs(gamepad2.right_stick_x) > 0.1) ? gamepad2.right_stick_x
-                    : ((Math.abs(gamepad1.right_stick_x) > 0.1 && gamepad1.right_trigger > 0.3) ? gamepad1.right_stick_x : 0.0);
-            if (Math.abs(turretStickX) > 0.1) {
-                targetTurretAngle += turretStickX * 1.5;
+            } else {
+                targetTurretAngle = 0.0; // Center home position when target is not visible or auto-aim is OFF
             }
             targetTurretAngle = Range.clip(targetTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
 
@@ -279,10 +258,6 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             turret.setPower(StrikersConfig.TURRET_MAX_POWER);
 
             // --- Shooter Flywheel Control (Gamepad 2: Y = Toggle ON/OFF) ---
-            if (gamepad2.x && !lastShooterXState) {
-                lowRpmMode = !lowRpmMode; // X toggles: 1st press = FLYWHEEL_LOW_RPM (1280), next press = back to the original RPM
-            }
-            lastShooterXState = gamepad2.x;
             if (gamepad2.y && !lastShooterYState) {
                 StrikersConfig.FLYWHEEL_ENABLED = !StrikersConfig.FLYWHEEL_ENABLED;
             }
@@ -301,18 +276,9 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             }
 
             // Target RPM Slew Rate Limiter to eliminate momentum overshoot
-            double desiredRPM = StrikersConfig.FLYWHEEL_ENABLED ? (lowRpmMode ? StrikersConfig.FLYWHEEL_LOW_RPM : currentTargetRPM) : 0.0;
+            double desiredRPM = StrikersConfig.FLYWHEEL_ENABLED ? currentTargetRPM : 0.0;
             double maxRPMChangePerLoop = 60.0;
             smoothedTargetRPM += Range.clip(desiredRPM - smoothedTargetRPM, -maxRPMChangePerLoop, maxRPMChangePerLoop);
-
-            // Flywheel velocity PIDF from the config (re-applied only when you change a value in Dashboard)
-            if (StrikersConfig.FLYWHEEL_P != lastFlywheelP || StrikersConfig.FLYWHEEL_I != lastFlywheelI
-                    || StrikersConfig.FLYWHEEL_D != lastFlywheelD || StrikersConfig.FLYWHEEL_F != lastFlywheelF) {
-                shooter1.setVelocityPIDFCoefficients(StrikersConfig.FLYWHEEL_P, StrikersConfig.FLYWHEEL_I,
-                        StrikersConfig.FLYWHEEL_D, StrikersConfig.FLYWHEEL_F);
-                lastFlywheelP = StrikersConfig.FLYWHEEL_P; lastFlywheelI = StrikersConfig.FLYWHEEL_I;
-                lastFlywheelD = StrikersConfig.FLYWHEEL_D; lastFlywheelF = StrikersConfig.FLYWHEEL_F;
-            }
 
             // Master-Slave Synchronized Flywheel Control (M1 closed-loop, M2 follows M1 power)
             if (smoothedTargetRPM > 50.0) {
@@ -326,9 +292,6 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
 
             double actualTPS1 = shooter1.getVelocity();
             double actualRPM1 = Math.abs((actualTPS1 * 60.0) / StrikersConfig.TICKS_PER_REV);
-            rpmHistory[rpmHistoryIndex] = actualRPM1;
-            rpmHistoryIndex = (rpmHistoryIndex + 1) % rpmHistory.length;
-            double avgRPM = (rpmHistory[0] + rpmHistory[1] + rpmHistory[2]) / 3.0; // smooths the coarse encoder steps (graph only)
 
             // ==========================================
             // TELEMETRY
@@ -357,10 +320,6 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             telemetry.addData("Turret Angle", "Target: %.1f° | Current: %.1f° (%d ticks)",
                     targetTurretAngle, currentTurretAngle, turret.getCurrentPosition());
             telemetry.addData("Shooter Flywheel (G2.Y)", StrikersConfig.FLYWHEEL_ENABLED ? "RUNNING (Target: %.0f RPM)" : "STOPPED", currentTargetRPM);
-            // Numeric values so FTC Dashboard can graph target vs measured RPM (use these two lines in the Graph view)
-            telemetry.addData("Flywheel RPM mode (G2.X)", lowRpmMode ? "LOW (G2.X again = normal)" : "NORMAL");
-            telemetry.addData("Target RPM", smoothedTargetRPM);
-            telemetry.addData("Measured RPM", avgRPM);
             telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2 (Slave): Synced (%.0f%% Pwr)",
                     actualRPM1, shooter2.getPower() * 100.0);
 

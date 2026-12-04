@@ -16,7 +16,7 @@ public class StrikersConfig {
     public static String LEFT_BACK_NAME = "leftBack";
     public static String RIGHT_FRONT_NAME = "rightFront";
     public static String RIGHT_BACK_NAME = "rightBack";
-    public static double DRIVE_POWER_SCALE = 1.3;
+    public static double DRIVE_POWER_SCALE = 1.0;
     public static boolean INVERT_DRIVE_Y = false;        // Standard drive direction (Push Up = Forward)
     public static boolean INVERT_STRAFE_X = false;       // Standard strafe direction (Push Right = Strafe Right)
     public static boolean INVERT_TURN_JOYSTICK = false; // Reversed turning (rx = right_stick_x)
@@ -24,7 +24,6 @@ public class StrikersConfig {
     // --- Intake Motor & Dual Synchronized Lift Servos ---
     public static String INTAKE_NAME = "intake";
     public static double INTAKE_POWER = 1.0;
-    public static double GATE_OPEN_INTAKE_POWER = 0.3;    // teleop: intake power (either direction) while the gate is held open (G2.B)
     public static String INTAKE_LIFT_LEFT_NAME = "intakeLiftLeft";
     public static String INTAKE_LIFT_RIGHT_NAME = "intakeLiftRight";
     public static double INTAKE_LIFT_UP_POS = 0.78;       // Shared UP height position (Right servo automatically mirrored)
@@ -39,7 +38,7 @@ public class StrikersConfig {
 
     public static String SHIFTER_SERVO = "shifterServo";
     public static double SHIFTER_OPEN_POSITION = 0.25;    // Shifter Open position (Nectar)
-    public static double SHIFTER_CLOSED_POSITION = 0.85;  // Shifter Closed position (Pollen)
+    public static double SHIFTER_CLOSED_POSITION = 0.95;  // Shifter Closed position (Pollen)
 
     // --- Turret Motor Configuration ---
     public static String TURRET_NAME = "turret";
@@ -55,13 +54,6 @@ public class StrikersConfig {
     public static String MOTOR_2_NAME = "flyWheel2";
     public static double FLYWHEEL_OPEN_RPM = 2575.0;     // Manual RPM when shifter is OPEN / Nectar mode
     public static double FLYWHEEL_CLOSED_RPM = 2400.0;   // Manual RPM when shifter is CLOSED / Pollen mode
-    // Flywheel velocity PIDF (teleop setVelocity). Tune live in FTC Dashboard: set F first, then raise P until it oscillates and back off ~30%.
-    // Theoretical F = 32767 / (6000 / 60 * 28) = 11.7; tuned on the robot to P 1.0, I 0.2, D 0, F 19.7
-    public static double FLYWHEEL_P = 1.0;
-    public static double FLYWHEEL_I = 0.2;
-    public static double FLYWHEEL_D = 0.0;
-    public static double FLYWHEEL_F = 19.7;
-    public static double FLYWHEEL_LOW_RPM = 1280.0;      // Gamepad 2 X toggles the flywheel between this RPM and the normal RPM
     public static double TICKS_PER_REV = 28.0;         // GoBILDA 6000 RPM motor encoder resolution
     public static boolean MOTOR_1_REVERSED = false;    // Set true if motor 1 spins opposite
     public static boolean MOTOR_2_REVERSED = true;     // Set true if motor 2 spins opposite to motor 1

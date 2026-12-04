@@ -20,9 +20,9 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 2: look for a RED AprilTag, then shoot twice with a move in between.
  *
  * Look for a RED AprilTag (up to 7 s) -> flywheel on (gate already open) -> wait 3 s
- *   -> intake on at 0.3, wait 3 s (first shot) -> gate closed -> back 14 -> left 12 -> lift DOWN + intake 1.0 -> forward 12
- *   -> wait 3 s -> intake 0.3 -> turret 15 deg anticlockwise -> flywheel -50 RPM -> gate open, wait 3 s (second shot)
- *   -> gate closed -> back 8 -> lift UP -> left 38 -> stop everything.
+ *   -> intake on, wait 3 s (shooting) -> gate closed -> back 14 -> left 12 -> lift DOWN -> forward 12
+ *   -> wait 1 s -> back 8 -> lift UP -> right 12 -> forward 8
+ *   -> gate open, wait 3 s (second shot) -> gate closed -> back 8 -> left 50 -> stop everything.
  */
 @Config
 @Autonomous(name = "2RedFlower", group = "Auto")
@@ -35,17 +35,17 @@ public class Auto2RedFlower extends LinearOpMode {
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back
     public static double SECOND_MOVE_IN = 12.0;   // forward move after the shift left
-    public static double WAIT_BEFORE_BACK_SEC = 3.0;  // wait after the forward move (at the flower), before the second shot
-    public static double INTAKE_SLOW_POWER = 0.3;    // intake power during the shots (gate open)
-    public static double TURRET_SECOND_SHOT_DEG = 15.0; // turret MOTOR turns this far ANTICLOCKWISE (+ = left) before the second shot. If it turns the wrong way, make it negative
+    public static double WAIT_BEFORE_BACK_SEC = 1.0;  // wait after the forward move, before moving back
+    public static double BACK_IN = 8.0;           // move back after the wait
+    public static double SHIFT_RIGHT_IN = 12.0;   // shift right after moving back
+    public static double FORWARD_BEFORE_SHOT_IN = 8.0; // forward move before the second shot
     public static double SECOND_SHOT_SEC = 3.0;   // gate open, second shot
     public static double SECOND_SHOT_RPM_REDUCTION = 50.0; // flywheel RPM lowered by this much from the second gate open onward
     public static double BACK_AFTER_SHOT_IN = 8.0; // move back after the second shot
-    public static double FINAL_SHIFT_LEFT_IN = 38.0; // last sideways shift to the left
+    public static double FINAL_SHIFT_LEFT_IN = 50.0; // last sideways shift to the left
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
-    private DcMotorEx turret; // null if the turret is not in the robot configuration
     private double smoothedTargetRPM = 0.0;
 
     @Override
@@ -88,19 +88,6 @@ public class Auto2RedFlower extends LinearOpMode {
         shooter2.setDirection(StrikersConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
-        // Turret, same setup as teleop. The turret must be at its CENTER home position when the auto starts.
-        try {
-            turret = hardwareMap.get(DcMotorEx.class, StrikersConfig.TURRET_NAME);
-            turret.setDirection(StrikersConfig.TURRET_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            turret.setTargetPosition(0);
-            turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
-        } catch (Exception e) {
-            turret = null;
-        }
-
         // Vision (Limelight 3A or Logitech C270, whichever is connected)
         LimelightShooterSubsystem vision = new LimelightShooterSubsystem(hardwareMap);
 
@@ -137,7 +124,7 @@ public class Auto2RedFlower extends LinearOpMode {
         holdFlywheel(flywheelRPM, SPINUP_WAIT_SEC, "Spinning up");
 
         // Intake on, then wait (gate is already open, so this is the shooting time).
-        intake.setPower(INTAKE_SLOW_POWER); // first shot: intake at 0.3
+        intake.setPower(StrikersConfig.INTAKE_POWER);
         holdFlywheel(flywheelRPM, SHOOT_WAIT_SEC, "Shooting (gate already open)");
 
         // Close the gate.
@@ -148,20 +135,18 @@ public class Auto2RedFlower extends LinearOpMode {
 
         // Right lift DOWN (same position as teleop's bumper-held DOWN).
         if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_DOWN_POS);
-        intake.setPower(StrikersConfig.INTAKE_POWER); // intake back to full power (1.0) to pick up
 
         moveAlongHeading(drive, SECOND_MOVE_IN);   // move forward
 
-        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting at the flower");
+        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");
 
-        intake.setPower(INTAKE_SLOW_POWER); // intake down to 0.3 for the second shot
-        // Turret MOTOR turns anticlockwise (to the left) from the 0 deg home position.
-        if (turret != null) {
-            double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
-            double deg = Range.clip(TURRET_SECOND_SHOT_DEG, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
-            turret.setTargetPosition((int) Math.round(deg * ticksPerDeg));
-            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
-        }
+        moveAlongHeading(drive, -BACK_IN);         // move back
+
+        // Right lift UP.
+        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+
+        shiftSideways(drive, -SHIFT_RIGHT_IN);     // shift right
+        moveAlongHeading(drive, FORWARD_BEFORE_SHOT_IN); // move forward
 
         // Gate open, wait (second shot), then gate closed.
         // Second shot: flywheel runs SECOND_SHOT_RPM_REDUCTION slower, for the rest of the auto.
@@ -172,10 +157,6 @@ public class Auto2RedFlower extends LinearOpMode {
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
 
         moveAlongHeading(drive, -BACK_AFTER_SHOT_IN); // move back
-
-        // Right lift UP.
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
-
         shiftSideways(drive, FINAL_SHIFT_LEFT_IN); // shift left
 
         stopEverything(drive, intake, gate);
@@ -213,7 +194,6 @@ public class Auto2RedFlower extends LinearOpMode {
         shooter1.setPower(0.0);
         shooter2.setPower(0.0);
         intake.setPower(0.0);
-        if (turret != null) turret.setPower(0.0);
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
         drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
         telemetry.addData("Status", "Done - everything stopped");
