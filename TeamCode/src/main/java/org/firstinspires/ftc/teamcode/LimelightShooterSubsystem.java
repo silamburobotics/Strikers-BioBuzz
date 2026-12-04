@@ -176,9 +176,9 @@ public class LimelightShooterSubsystem {
      */
     public static boolean isAllianceTag(int tagId, boolean isRedAlliance) {
         if (isRedAlliance) {
-            return tagId == 30 || tagId == 31 || tagId == 32 || tagId == 33 || tagId == 34 || tagId == 35 || tagId == 36 || tagId == 37 || tagId == 4 || tagId == 5 || tagId == 6 || tagId == 14 || tagId == 15 || tagId == 16;
+            return tagId == 31 || tagId == 32 || tagId == 35 || tagId == 36;
         } else {
-            return tagId == 38 || tagId == 39 || tagId == 40 || tagId == 41 || tagId == 42 || tagId == 43 || tagId == 44 || tagId == 45 || tagId == 1 || tagId == 2 || tagId == 3 || tagId == 11 || tagId == 12 || tagId == 13;
+            return tagId == 39 || tagId == 40 || tagId == 43 || tagId == 44;
         }
     }
 
