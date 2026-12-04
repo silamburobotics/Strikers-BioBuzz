@@ -142,7 +142,6 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
         boolean lastIntakeAState = false;
         boolean lastIntakeBState = false;
         boolean lastShifterAState = false;
-        boolean lastShooterYState = false;
         double lastIntakePower = Double.NaN;
 
         while (opModeIsActive()) {
@@ -257,11 +256,8 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             turret.setTargetPosition(targetTurretTicks);
             turret.setPower(StrikersConfig.TURRET_MAX_POWER);
 
-            // --- Shooter Flywheel Control (Gamepad 2: Y = Toggle ON/OFF) ---
-            if (gamepad2.y && !lastShooterYState) {
-                StrikersConfig.FLYWHEEL_ENABLED = !StrikersConfig.FLYWHEEL_ENABLED;
-            }
-            lastShooterYState = gamepad2.y;
+            // --- Shooter Flywheel: ON from the moment teleop starts until the end of the period. There is no way to turn it off. ---
+            StrikersConfig.FLYWHEEL_ENABLED = true;
 
             shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
             shooter2.setDirection(StrikersConfig.MOTOR_2_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
@@ -319,7 +315,7 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
                     isAutoAimEngaged ? "ACTIVE" : "OFF (Center Home)");
             telemetry.addData("Turret Angle", "Target: %.1f° | Current: %.1f° (%d ticks)",
                     targetTurretAngle, currentTurretAngle, turret.getCurrentPosition());
-            telemetry.addData("Shooter Flywheel (G2.Y)", StrikersConfig.FLYWHEEL_ENABLED ? "RUNNING (Target: %.0f RPM)" : "STOPPED", currentTargetRPM);
+            telemetry.addData("Shooter Flywheel (always ON)", "Target: %.0f RPM", currentTargetRPM);
             telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2 (Slave): Synced (%.0f%% Pwr)",
                     actualRPM1, shooter2.getPower() * 100.0);
 
