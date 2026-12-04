@@ -1,0 +1,390 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.acmerobotics.roadrunner.Action;
+import com.acmerobotics.roadrunner.Pose2d;
+import com.acmerobotics.roadrunner.Vector2d;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
+
+/**
+ * BLUE alliance, Start 1: shoot, move, look for a BLUE AprilTag, then run the Tag Found or Tag Not Found path.
+ *
+ * Opening: flywheel on (gate open) -> wait 2 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
+ *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> forward 4 -> shift left 48 -> start intake -> look for a BLUE AprilTag during that move (up to 12 s from its start).
+ * Found:     gate open, wait 1 -> shift right 34 -> gate closed -> back 37 -> turn cw 90 -> lift DOWN -> forward 12
+ *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 37 -> shift left 34 -> gate open, wait 1 -> gate closed
+ *   -> intake off -> shift right 34 -> back 62 -> shift right 12.
+ * Not found: intake off -> shift right 34 -> back 62 -> shift right 12.
+ * The turret auto-aims at the MIDDLE of the blue LEFT (39,40) and RIGHT (43,44) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
+ * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
+ */
+@Config
+@Autonomous(name = "1BlueThreeTipCamera", group = "Auto")
+public class Auto1BlueThreeTipCamera extends LinearOpMode {
+
+    private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
+
+    public static double TAG_TIMEOUT_SEC = 12.0;       // look for a blue AprilTag for up to this long
+    public static boolean AIM_AT_MIDPOINT = true;     // aim between the LEFT and RIGHT blue tag sets (false = aim at the single closest tag)
+    public static double TAG_LOST_RECENTER_SEC = 0.3;  // tag lost this long -> turret re-centers to 0 deg (like teleop)
+    public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the BLUE AprilTag whenever it is visible (set false to disable)
+
+    // Opening (both outcomes)
+    public static double GATE_OPEN_INTAKE_POWER = 0.3; // intake power while the gate is open (kept in this file so the PR needs no config change)
+    public static double SPINUP_WAIT_SEC = 2.0;
+    public static double SHOOT_WAIT_SEC = 1.0;
+    public static double OPEN_BACK_IN = 10.0;
+    public static double OPEN_SHIFT_RIGHT_IN = 50.0;
+    public static double OPEN_FORWARD_IN = 8.0;
+    public static double OPEN_WAIT_SEC = 1.0;
+    public static double OPEN_FORWARD_2_IN = 4.0;     // forward after lift UP / intake stop, before the shift left
+    public static double OPEN_SHIFT_LEFT_IN = 48.0;
+
+    // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
+    public static double F_GATE_WAIT_SEC = 1.0;
+    public static double F_SHIFT_RIGHT_1_IN = 34.0;
+    public static double F_BACK_1_IN = 37.0;
+    public static double F_TURN_1_DEG = -90.0;        // clockwise 90
+    public static double F_FORWARD_1_IN = 12.0;
+    public static double F_WAIT_1_SEC = 2.0;
+    public static double F_BACK_2_IN = 12.0;
+    public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
+    public static double F_FORWARD_3_IN = 37.0;
+    public static double F_SHIFT_LEFT_IN = 34.0;
+    public static double F_GATE_2_WAIT_SEC = 1.0;
+    public static double F_SHIFT_RIGHT_3_IN = 34.0;
+    public static double F_BACK_3_IN = 62.0;
+    public static double F_SHIFT_RIGHT_4_IN = 12.0;
+
+    // Tag NOT found (intake off, then the same exit moves as the end of the found path)
+    public static double N_SHIFT_RIGHT_IN = 34.0;
+    public static double N_BACK_IN = 62.0;
+    public static double N_SHIFT_RIGHT_2_IN = 12.0;
+
+    private DcMotorEx shooter1;
+    private DcMotorEx shooter2;
+    private double smoothedTargetRPM = 0.0;
+    private boolean tagFound = false;                    // latched true as soon as a blue tag is seen (only during the search window)
+    private boolean searchingTag = false;                // true while the tag search window is open
+    private LimelightShooterSubsystem vision;
+    private DcMotorEx turret;                            // null if the turret is not in the robot configuration
+    private DcMotorEx intakeMotor;                      // intake motor, driven from updateFlywheel() so it can be slowed while the gate is open
+    private boolean intakeOn = false;                    // intake requested ON (full power, or GATE_OPEN_INTAKE_POWER while the gate is open)
+    private boolean gateIsOpen = true;                   // gate starts OPEN
+    private double lastIntakePower = Double.NaN;
+    private double manualTurretAngle = 0.0;              // fixed turret angle used while manualTurret is true
+    private boolean manualTurret = false;               // true = turret motor goes to a fixed angle (not-found path), auto-aim is ignored
+    private double targetTurretAngle = 0.0;              // degrees, 0 = center home
+    private final ElapsedTime tagLostTimer = new ElapsedTime(); // time since the aim target was last seen
+
+    @Override
+    public void runOpMode() {
+        // Flywheel speed from battery voltage (read once at init; 2860 if unreadable)
+        flywheelTargetRPM = StrikersConfig.getBatteryAdjustedRPM(hardwareMap);
+
+        // Drive (Road Runner + Pinpoint)
+        MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
+
+        // Intake
+        DcMotorEx intake = hardwareMap.get(DcMotorEx.class, StrikersConfig.INTAKE_NAME);
+        intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intakeMotor = intake;
+
+        // Gate starts OPEN. Shifter starts closed, same as teleop.
+        Servo gate = hardwareMap.get(Servo.class, StrikersConfig.GATE_SERVO);
+        Servo shifter = hardwareMap.get(Servo.class, StrikersConfig.SHIFTER_SERVO);
+        gate.setPosition(StrikersConfig.OPEN_POSITION);
+        shifter.setPosition(StrikersConfig.SHIFTER_CLOSED_POSITION);
+
+        // Right intake lift servo, same as teleop: starts UP. (null if it is not in the robot configuration)
+        Servo intakeLiftRight;
+        try {
+            intakeLiftRight = hardwareMap.get(Servo.class, StrikersConfig.INTAKE_LIFT_RIGHT_NAME);
+            if (intakeLiftRight != null) {
+                intakeLiftRight.setDirection(Servo.Direction.REVERSE);
+            }
+        } catch (Exception e) {
+            intakeLiftRight = null;
+        }
+        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+
+        // Flywheels
+        shooter1 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_1_NAME);
+        shooter2 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_2_NAME);
+        shooter1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
+        shooter2.setDirection(StrikersConfig.MOTOR_2_REVERSED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+
+        // Turret, same setup as teleop. The turret must be at its CENTER home position when the auto starts.
+        try {
+            turret = hardwareMap.get(DcMotorEx.class, StrikersConfig.TURRET_NAME);
+            turret.setDirection(StrikersConfig.TURRET_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            turret.setTargetPosition(0);
+            turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+        } catch (Exception e) {
+            turret = null;
+        }
+
+        // Vision (Limelight 3A or Logitech C270, whichever is connected). Stays on for the whole auto so the turret can aim.
+        vision = new LimelightShooterSubsystem(hardwareMap);
+
+        telemetry.addData("Status", "Ready - BLUE Start 1 shoot garden shoot flower shoot park");
+        telemetry.addData("Flywheel RPM (battery)", "%.0f", flywheelTargetRPM);
+        telemetry.update();
+
+        waitForStart();
+        if (isStopRequested()) {
+            vision.stop();
+            return;
+        }
+
+        double rpm = flywheelTargetRPM;
+
+        // ---------- Opening (both outcomes) ----------
+        updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
+        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
+        setIntake(true);                                                      // 3. intake on (0.3 power while the gate is open)
+        holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
+        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
+        gateIsOpen = false;
+        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5. back
+        shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
+        liftDown(intakeLiftRight);                                            // 7. right lift DOWN
+        moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
+        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait
+        liftUp(intakeLiftRight);                                              // 10. right lift UP
+        setIntake(false);                                                     //     stop intake
+        moveAlongHeading(drive, OPEN_FORWARD_2_IN);                           //     forward 4
+        // 11. shift left, looking for the BLUE AprilTag WHILE driving (the search window starts now).
+        ElapsedTime tagTimer = new ElapsedTime();
+        searchingTag = true;
+        shiftSideways(drive, OPEN_SHIFT_LEFT_IN);
+        if (opModeIsActive()) setIntake(true); // start intake
+
+        // ---------- Keep looking for a BLUE AprilTag if it was not seen during the move ----------
+        // The total search window is TAG_TIMEOUT_SEC from the start of the shift left, so no extra wait if the move took longer.
+        while (opModeIsActive() && !tagFound && tagTimer.seconds() < TAG_TIMEOUT_SEC) {
+            updateFlywheel(rpm); // also updates the camera and turret aim (BLUE tags only)
+            telemetry.addData("AprilTag", tagFound ? "DETECTED" : "NOT DETECTED - looking");
+            telemetry.addData("Time", "%.1f / %.1f s", tagTimer.seconds(), TAG_TIMEOUT_SEC);
+            telemetry.addData("Tags seen", vision.getTagsSeenSummary());
+            telemetry.addData("Tag sets seen", vision.getTagSetSummary());
+            telemetry.update();
+            if (tagFound) break;
+            sleep(20);
+        }
+        searchingTag = false;
+        if (!opModeIsActive()) {
+            vision.stop();
+            return;
+        }
+
+        if (tagFound) {
+            // ---------- Tag FOUND ----------
+            gate.setPosition(StrikersConfig.OPEN_POSITION);
+            gateIsOpen = true;
+            holdFlywheel(rpm, F_GATE_WAIT_SEC, "Tag found: gate open");
+            shiftSideways(drive, -F_SHIFT_RIGHT_1_IN);
+            gate.setPosition(StrikersConfig.CLOSED_POSITION);
+            gateIsOpen = false;
+            moveAlongHeading(drive, -F_BACK_1_IN);
+            turnDegrees(drive, F_TURN_1_DEG);
+            liftDown(intakeLiftRight);
+            moveAlongHeading(drive, F_FORWARD_1_IN);
+            holdFlywheel(rpm, F_WAIT_1_SEC, "Waiting");
+            moveAlongHeading(drive, -F_BACK_2_IN);
+            liftUp(intakeLiftRight);
+            turnDegrees(drive, F_TURN_2_DEG);                  // turn anticlockwise 90
+            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 37
+            shiftSideways(drive, F_SHIFT_LEFT_IN);             // shift left 34
+            if (opModeIsActive()) { gate.setPosition(StrikersConfig.OPEN_POSITION); gateIsOpen = true; }
+            holdFlywheel(rpm, F_GATE_2_WAIT_SEC, "Gate open (shot)");
+            gate.setPosition(StrikersConfig.CLOSED_POSITION);
+            gateIsOpen = false;
+            setIntake(false);                                  // intake off
+            shiftSideways(drive, -F_SHIFT_RIGHT_3_IN);         // shift right 34
+            moveAlongHeading(drive, -F_BACK_3_IN);             // back 62
+            shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 12
+        } else {
+            // ---------- Tag NOT found ----------
+            setIntake(false);                                  // intake off
+            shiftSideways(drive, -N_SHIFT_RIGHT_IN);           // shift right 34
+            moveAlongHeading(drive, -N_BACK_IN);               // back 62
+            shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 12
+        }
+
+        // Intake and flywheel keep running until the period ends.
+        while (opModeIsActive()) {
+            double rpm1 = updateFlywheel(rpm);
+            telemetry.addData("Status", tagFound ? "Tag found - done, flywheel running" : "No tag - done, flywheel running");
+            telemetry.addData("Flywheel RPM", "target %.0f | measured %.0f", rpm, rpm1);
+            telemetry.update();
+            sleep(20);
+        }
+        vision.stop(); // done with the camera
+    }
+
+    private void liftDown(Servo lift) {
+        if (lift != null && opModeIsActive()) lift.setPosition(StrikersConfig.INTAKE_LIFT_DOWN_POS);
+    }
+
+    private void liftUp(Servo lift) {
+        if (lift != null && opModeIsActive()) lift.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+    }
+
+    /** Moves the robot along its current heading: positive = forward, negative = back. */
+    private void moveAlongHeading(MecanumDrive drive, double inches) {
+        if (!opModeIsActive()) return;
+        Pose2d here = drive.localizer.getPose();
+        double heading = here.heading.toDouble();
+        runWithFlywheel(
+                drive.actionBuilder(here)
+                        .strafeTo(new Vector2d(
+                                here.position.x + inches * Math.cos(heading),
+                                here.position.y + inches * Math.sin(heading)))
+                        .build());
+    }
+
+    /** Sideways move with the heading held: positive = LEFT, negative = RIGHT. Left of the heading is (-sin, cos). */
+    private void shiftSideways(MecanumDrive drive, double leftInches) {
+        if (!opModeIsActive()) return;
+        Pose2d here = drive.localizer.getPose();
+        double heading = here.heading.toDouble();
+        runWithFlywheel(
+                drive.actionBuilder(here)
+                        .strafeTo(new Vector2d(
+                                here.position.x - leftInches * Math.sin(heading),
+                                here.position.y + leftInches * Math.cos(heading)))
+                        .build());
+    }
+
+    /** Turn in place: positive = anticlockwise, negative = clockwise. */
+    private void turnDegrees(MecanumDrive drive, double degrees) {
+        if (!opModeIsActive()) return;
+        runWithFlywheel(
+                drive.actionBuilder(drive.localizer.getPose())
+                        .turn(Math.toRadians(degrees))
+                        .build());
+    }
+
+    /** Like Actions.runBlocking, but keeps the flywheel control loop (and camera / turret aim) running while the action runs. */
+    private void runWithFlywheel(Action action) {
+        boolean running = true;
+        while (opModeIsActive() && running) {
+            updateFlywheel(flywheelTargetRPM);
+            TelemetryPacket packet = new TelemetryPacket();
+            running = action.run(packet);
+            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+        }
+    }
+
+    /** Runs the flywheel at targetRPM for the given time, using the same control as teleop. */
+    private void holdFlywheel(double targetRPM, double seconds, String label) {
+        ElapsedTime timer = new ElapsedTime();
+        while (opModeIsActive() && timer.seconds() < seconds) {
+            double rpm1 = updateFlywheel(targetRPM);
+            telemetry.addData("Step", label);
+            telemetry.addData("Time", "%.1f / %.1f s", timer.seconds(), seconds);
+            telemetry.addData("Flywheel RPM", "target %.0f | measured %.0f", targetRPM, rpm1);
+            telemetry.update();
+            sleep(20);
+        }
+    }
+
+    /**
+     * Updates the camera (BLUE tags only) and points the turret between the LEFT and RIGHT tag sets (AIM_AT_MIDPOINT),
+     * or at the single closest tag. If it cannot aim (tags lost for TAG_LOST_RECENTER_SEC) the turret RE-CENTERS to 0 deg, like teleop.
+     * During the search window it also latches tagFound.
+     */
+    private void updateAim() {
+        if (vision == null) return;
+        vision.update(false); // BLUE alliance AprilTags only (red tags are ignored)
+        boolean visible = vision.isTargetVisible();
+        if (searchingTag && !tagFound && visible) tagFound = true;
+
+        if (turret == null) return;
+        double tpd = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
+        if (manualTurret) {
+            targetTurretAngle = Range.clip(manualTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
+            turret.setTargetPosition((int) Math.round(targetTurretAngle * tpd));
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+            return;
+        }
+        if (!AUTO_AIM_ENABLED) return;
+        double ticksPerDegree = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
+        double currentAngle = turret.getCurrentPosition() / ticksPerDegree;
+        boolean canAim;
+        if (AIM_AT_MIDPOINT) {
+            // Aim at the middle of the LEFT and RIGHT tag sets (needs both sets visible).
+            canAim = vision.hasBothTagSets();
+            if (canAim) targetTurretAngle = vision.getTurretTargetAngleToMidpoint(currentAngle);
+        } else {
+            canAim = visible;
+            if (canAim && Math.abs(vision.getTxError()) > LimelightShooterSubsystem.AIM_DEADBAND_DEG) {
+                targetTurretAngle = vision.getTurretTargetAngle(currentAngle);
+            }
+        }
+        if (canAim) {
+            tagLostTimer.reset();
+        } else if (tagLostTimer.seconds() > TAG_LOST_RECENTER_SEC) {
+            targetTurretAngle = 0.0; // tag lost: re-center to 0 deg, same as teleop
+        }
+        targetTurretAngle = Range.clip(targetTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
+        turret.setTargetPosition((int) Math.round(targetTurretAngle * ticksPerDegree));
+        turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+    }
+
+    /** One control step, same slew limit and proportional correction as StrikersConfig. */
+    private void setIntake(boolean on) {
+        intakeOn = on;
+        applyIntake();
+    }
+
+    /** Intake runs full power, but only GATE_OPEN_INTAKE_POWER while the gate is open. */
+    private void applyIntake() {
+        if (intakeMotor == null) return;
+        double p = !intakeOn ? 0.0
+                : (gateIsOpen ? Math.min(StrikersConfig.INTAKE_POWER, GATE_OPEN_INTAKE_POWER) : StrikersConfig.INTAKE_POWER);
+        if (p != lastIntakePower) {
+            intakeMotor.setPower(p);
+            lastIntakePower = p;
+        }
+    }
+
+    private double updateFlywheel(double targetRPM) {
+        applyIntake();
+        updateAim(); // camera + turret aim runs in every loop (moves, waits and the final loop)
+        double maxRPMChangePerLoop = 60.0;
+        smoothedTargetRPM += Range.clip(targetRPM - smoothedTargetRPM,
+                -maxRPMChangePerLoop, maxRPMChangePerLoop);
+
+        double actualRPM1 = (shooter1.getVelocity() * 60.0) / StrikersConfig.TICKS_PER_REV;
+
+        double power = 0.0;
+        if (smoothedTargetRPM > 50.0) {
+            double basePower = smoothedTargetRPM / 6000.0;
+            double errorRPM = smoothedTargetRPM - actualRPM1;
+            double kP = 0.00018;
+            power = Range.clip(basePower + (errorRPM * kP), 0.0, 1.0);
+        }
+        shooter1.setPower(power);
+        shooter2.setPower(power);
+        return actualRPM1;
+    }
+}
