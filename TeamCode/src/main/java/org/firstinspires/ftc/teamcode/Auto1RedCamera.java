@@ -22,7 +22,7 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> forward 4 -> shift left 48 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found (turret motor moves to a fixed 20 deg left, no auto-aim): shift right 34 -> back 104 -> shift left 20 -> turn 180 -> lift DOWN -> forward 12 -> flywheel -100 RPM -> gate open, wait 0.5
+ * Not found: shift right 28 -> flywheel -20 RPM -> back 104 -> shift left 14 -> turn 180 -> turret motor to 20 deg left (no auto-aim) -> lift DOWN -> forward 12 -> gate open, wait 0.5
  *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
@@ -72,7 +72,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
     public static double N_BACK_3_IN = 30.0;
     public static double NOT_FOUND_TURRET_ANGLE_DEG = 20.0; // not-found path: the turret MOTOR moves to this fixed angle from 0 (+ = left, - = right), instead of auto-aim. If it turns the wrong way, make it negative
-    public static double SECOND_SHOT_RPM_REDUCTION = 100.0; // flywheel RPM lowered by this much from the gate open in this path onward
+    public static double SECOND_SHOT_RPM_REDUCTION = 20.0; // flywheel RPM lowered by this much from the long move back in this path onward
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -211,16 +211,16 @@ public class Auto1RedCamera extends LinearOpMode {
         } else {
             // ---------- Tag NOT found ----------
             shiftSideways(drive, -N_SHIFT_RIGHT_IN);
+            // Flywheel target is lowered by SECOND_SHOT_RPM_REDUCTION (20) for the long move back and for the rest of the auto.
+            flywheelTargetRPM -= SECOND_SHOT_RPM_REDUCTION;
+            rpm = flywheelTargetRPM;
             moveAlongHeading(drive, -N_BACK_IN);
             shiftSideways(drive, N_SHIFT_LEFT_1_IN);
             turnDegrees(drive, N_TURN_DEG);
-            liftDown(intakeLiftRight);
-            moveAlongHeading(drive, N_FORWARD_1_IN);
             manualTurretAngle = NOT_FOUND_TURRET_ANGLE_DEG;
             manualTurret = true; // turret MOTOR moves to the fixed angle from 0 (no hand turning); auto-aim is off for the rest of the auto
-            // Second shot: flywheel runs SECOND_SHOT_RPM_REDUCTION slower, for the rest of the auto.
-            flywheelTargetRPM -= SECOND_SHOT_RPM_REDUCTION;
-            rpm = flywheelTargetRPM;
+            liftDown(intakeLiftRight);
+            moveAlongHeading(drive, N_FORWARD_1_IN);
             if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, N_GATE_WAIT_SEC, "Gate open (second shot)");
             moveAlongHeading(drive, N_FORWARD_2_IN);
