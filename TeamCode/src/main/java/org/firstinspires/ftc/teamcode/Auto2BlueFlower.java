@@ -21,7 +21,7 @@ import com.qualcomm.robotcore.util.Range;
  *
  * Look for a BLUE AprilTag (up to 7 s) -> flywheel on (gate already open) -> wait 3 s
  *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 15 deg left -> back 14 -> left 12 -> lift DOWN -> forward 12
- *   -> wait 1 s -> back 8 -> forward 8 -> wait 1 s -> back 8 -> lift UP -> gate closed -> left 35 -> turret 15 deg right (from where it is) -> stop everything.
+ *   -> wait 1 s -> back 8 -> forward 8 -> wait 1 s -> back 8 -> lift UP -> gate closed -> left 35 -> turret back to its start angle -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
@@ -41,7 +41,6 @@ public class Auto2BlueFlower extends LinearOpMode {
     public static double WAIT_2_SEC = 1.0;        // wait after that forward move
     public static double BACK_2_IN = 8.0;         // move back after that wait
     public static double FINAL_SHIFT_LEFT_IN = 35.0; // last sideways shift to the left
-    public static double TURRET_RIGHT_END_DEG = 15.0; // at the end the turret MOTOR turns this far RIGHT from wherever it is now (not back to an absolute 0)
     public static double TURRET_LEFT_DEG = 15.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
 
     private DcMotorEx shooter1;
@@ -143,11 +142,11 @@ public class Auto2BlueFlower extends LinearOpMode {
 
         // The gate stays OPEN after the shot (no close here).
 
-        // Turret MOTOR turns 15 deg to the left from the 0 deg home position.
+        // Turret MOTOR turns 15 deg to the left. The angle it has BEFORE this turn is remembered, so the end puts it back exactly there.
+        int originalTurretTicks = (turret != null) ? turret.getCurrentPosition() : 0;
         if (turret != null) {
             double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
-            double deg = Range.clip(TURRET_LEFT_DEG, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
-            turret.setTargetPosition((int) Math.round(deg * ticksPerDeg));
+            turret.setTargetPosition(originalTurretTicks + (int) Math.round(TURRET_LEFT_DEG * ticksPerDeg));
             turret.setPower(StrikersConfig.TURRET_MAX_POWER);
         }
 
@@ -173,15 +172,16 @@ public class Auto2BlueFlower extends LinearOpMode {
 
         shiftSideways(drive, FINAL_SHIFT_LEFT_IN); // shift left 35
 
-        // Turret MOTOR turns 15 deg to the RIGHT from its current angle (a relative move, not "go to 0").
+        // Turret MOTOR goes back to the angle it had BEFORE the 15 deg left turn (the original start position), like 1RedCamera.
         if (turret != null) {
-            double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
-            turret.setTargetPosition(turret.getCurrentPosition() - (int) Math.round(TURRET_RIGHT_END_DEG * ticksPerDeg));
+            turret.setTargetPosition(originalTurretTicks);
             turret.setPower(StrikersConfig.TURRET_MAX_POWER);
-            // give the turret up to 2 s to finish the move before everything is stopped
+            // give the turret up to 3 s to get there before everything is stopped
             ElapsedTime turretTimer = new ElapsedTime();
-            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 2.0) {
+            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 3.0) {
                 updateFlywheel(flywheelTargetRPM);
+                telemetry.addData("Turret", "returning: %d -> %d ticks", turret.getCurrentPosition(), originalTurretTicks);
+                telemetry.update();
                 sleep(20);
             }
         }
