@@ -22,7 +22,7 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> forward 4 -> shift left 48 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: shift right 28 -> flywheel -20 RPM -> back 104 -> shift left 14 -> turn 180 -> turret motor to 20 deg left (no auto-aim) -> lift DOWN -> forward 12 -> gate open, wait 0.5
+ * Not found: shift right 28 -> flywheel -20 RPM -> back 100 -> shift left 14 -> turn 180 -> turret motor to 20 deg left (no auto-aim) -> lift DOWN -> forward 16 -> gate open, wait 0.5
  *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
@@ -61,10 +61,10 @@ public class Auto1RedCamera extends LinearOpMode {
 
     // Tag NOT found
     public static double N_SHIFT_RIGHT_IN = 28.0;
-    public static double N_BACK_IN = 104.0;
+    public static double N_BACK_IN = 100.0;
     public static double N_SHIFT_LEFT_1_IN = 14.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
-    public static double N_FORWARD_1_IN = 12.0;
+    public static double N_FORWARD_1_IN = 16.0;
     public static double N_GATE_WAIT_SEC = 0.5;
     public static double N_FORWARD_2_IN = 6.0;
     public static double N_WAIT_SEC = 1.0;
