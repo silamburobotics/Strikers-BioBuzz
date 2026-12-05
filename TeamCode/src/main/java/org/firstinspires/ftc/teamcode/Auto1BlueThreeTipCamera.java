@@ -19,11 +19,11 @@ import com.qualcomm.robotcore.util.Range;
  * BLUE alliance, Start 1: shoot, move, look for a BLUE AprilTag, then run the Tag Found or Tag Not Found path.
  *
  * Opening: flywheel on (gate open) -> wait 2 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
- *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> forward 4 -> shift left 16 -> start intake -> look for a BLUE AprilTag during that move (up to 12 s from its start).
- * Found:     turret 27 deg right -> gate open, wait 1 -> gate closed -> back 37 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 37 -> gate open, wait 1 -> gate closed
- *   -> intake off -> back 62 -> shift right 12 -> turret back to its original angle.
- * Not found: intake off -> back 62 -> shift right 12.
+ *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> turret 27 deg right -> forward 4 -> shift left 16 -> start intake -> look for a BLUE AprilTag during that move (up to 12 s from its start).
+ * Found:     gate open, wait 1 -> gate closed -> back 26 -> turn cw 90 -> lift DOWN -> forward 12
+ *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 26 -> gate open, wait 1 -> gate closed
+ *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
+ * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the blue LEFT (39,40) and RIGHT (43,44) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
  */
@@ -51,20 +51,20 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
     public static double F_TURRET_RIGHT_DEG = 27.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
-    public static double F_BACK_1_IN = 37.0;
+    public static double F_BACK_1_IN = 26.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
     public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 2.0;
     public static double F_BACK_2_IN = 12.0;
     public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
-    public static double F_FORWARD_3_IN = 37.0;
+    public static double F_FORWARD_3_IN = 26.0;
     public static double F_GATE_2_WAIT_SEC = 1.0;
-    public static double F_BACK_3_IN = 62.0;
-    public static double F_SHIFT_RIGHT_4_IN = 12.0;
+    public static double F_BACK_3_IN = 75.0;
+    public static double F_SHIFT_RIGHT_4_IN = 18.0;
 
     // Tag NOT found (intake off, then the same exit moves as the end of the found path)
-    public static double N_BACK_IN = 62.0;
-    public static double N_SHIFT_RIGHT_2_IN = 12.0;
+    public static double N_BACK_IN = 75.0;
+    public static double N_SHIFT_RIGHT_2_IN = 18.0;
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -78,6 +78,7 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
     private boolean gateIsOpen = true;                   // gate starts OPEN
     private double lastIntakePower = Double.NaN;
     private double manualTurretAngle = 0.0;              // fixed turret angle used while manualTurret is true
+    private double originalTurretAngle = 0.0;             // turret angle (deg) before the 27 deg right turn; the turret goes back here at the end
     private boolean manualTurret = false;               // true = turret motor goes to a fixed angle (not-found path), auto-aim is ignored
     private double targetTurretAngle = 0.0;              // degrees, 0 = center home
     private final ElapsedTime tagLostTimer = new ElapsedTime(); // time since the aim target was last seen
@@ -166,6 +167,14 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
         holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait
         liftUp(intakeLiftRight);                                              // 10. right lift UP
         setIntake(false);                                                     //     stop intake
+        // Turret MOTOR turns 27 deg to the RIGHT so the camera has a better view of the AprilTag. Auto-aim stops and the turret holds this angle.
+        // Its original angle is remembered, so the end of the auto can put it back exactly there.
+        if (turret != null) {
+            double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
+            originalTurretAngle = turret.getCurrentPosition() / ticksPerDeg;
+            manualTurretAngle = originalTurretAngle - F_TURRET_RIGHT_DEG;
+            manualTurret = true;
+        }
         moveAlongHeading(drive, OPEN_FORWARD_2_IN);                           //     forward 4
         // 11. shift left, looking for the BLUE AprilTag WHILE driving (the search window starts now).
         ElapsedTime tagTimer = new ElapsedTime();
@@ -193,14 +202,6 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
 
         if (tagFound) {
             // ---------- Tag FOUND ----------
-            // Turret MOTOR turns 27 deg to the RIGHT (the turret stops auto-aiming and holds this angle). Its original angle is remembered.
-            double originalTurretAngle = 0.0;
-            if (turret != null) {
-                double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
-                originalTurretAngle = turret.getCurrentPosition() / ticksPerDeg;
-                manualTurretAngle = originalTurretAngle - F_TURRET_RIGHT_DEG;
-                manualTurret = true;
-            }
             gate.setPosition(StrikersConfig.OPEN_POSITION);
             gateIsOpen = true;
             holdFlywheel(rpm, F_GATE_WAIT_SEC, "Tag found: gate open");
@@ -214,20 +215,21 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
             moveAlongHeading(drive, -F_BACK_2_IN);
             liftUp(intakeLiftRight);
             turnDegrees(drive, F_TURN_2_DEG);                  // turn anticlockwise 90
-            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 37
+            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 26
             if (opModeIsActive()) { gate.setPosition(StrikersConfig.OPEN_POSITION); gateIsOpen = true; }
             holdFlywheel(rpm, F_GATE_2_WAIT_SEC, "Gate open (shot)");
             gate.setPosition(StrikersConfig.CLOSED_POSITION);
             gateIsOpen = false;
             setIntake(false);                                  // intake off
-            moveAlongHeading(drive, -F_BACK_3_IN);             // back 62
-            shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 12
+            moveAlongHeading(drive, -F_BACK_3_IN);             // back 75
+            shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 18
             if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 27 deg right turn
         } else {
             // ---------- Tag NOT found ----------
             setIntake(false);                                  // intake off
-            moveAlongHeading(drive, -N_BACK_IN);               // back 62
-            shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 12
+            moveAlongHeading(drive, -N_BACK_IN);               // back 75
+            shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 18
+            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 27 deg right turn
         }
 
         // Intake and flywheel keep running until the period ends.

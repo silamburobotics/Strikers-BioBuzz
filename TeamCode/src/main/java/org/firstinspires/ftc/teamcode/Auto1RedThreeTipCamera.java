@@ -22,8 +22,8 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> turret 27 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
  * Found:     gate open, wait 1 -> gate closed -> back 26 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 26 -> gate open, wait 1 -> gate closed
- *   -> intake off -> back 62 -> shift right 12 -> turret back to its original angle.
- * Not found: intake off -> back 62 -> shift right 12 -> turret back to its original angle.
+ *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
+ * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
  */
@@ -59,12 +59,12 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
     public static double F_FORWARD_3_IN = 26.0;
     public static double F_GATE_2_WAIT_SEC = 1.0;
-    public static double F_BACK_3_IN = 62.0;
-    public static double F_SHIFT_RIGHT_4_IN = 12.0;
+    public static double F_BACK_3_IN = 75.0;
+    public static double F_SHIFT_RIGHT_4_IN = 18.0;
 
     // Tag NOT found (intake off, then the same exit moves as the end of the found path)
-    public static double N_BACK_IN = 62.0;
-    public static double N_SHIFT_RIGHT_2_IN = 12.0;
+    public static double N_BACK_IN = 75.0;
+    public static double N_SHIFT_RIGHT_2_IN = 18.0;
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -221,14 +221,14 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
             gate.setPosition(StrikersConfig.CLOSED_POSITION);
             gateIsOpen = false;
             setIntake(false);                                  // intake off
-            moveAlongHeading(drive, -F_BACK_3_IN);             // back 62
-            shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 12
+            moveAlongHeading(drive, -F_BACK_3_IN);             // back 75
+            shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 18
             if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 27 deg right turn
         } else {
             // ---------- Tag NOT found ----------
             setIntake(false);                                  // intake off
-            moveAlongHeading(drive, -N_BACK_IN);               // back 62
-            shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 12
+            moveAlongHeading(drive, -N_BACK_IN);               // back 75
+            shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 18
             if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 27 deg right turn
         }
 
