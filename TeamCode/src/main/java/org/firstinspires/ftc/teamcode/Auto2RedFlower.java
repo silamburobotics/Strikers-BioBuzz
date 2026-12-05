@@ -20,8 +20,8 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 2: look for a RED AprilTag, shoot once, then pick up at the flower and park.
  *
  * Look for a RED AprilTag (up to 7 s) -> flywheel on (gate already open) -> wait 3 s
- *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 15 deg left -> back 14 -> left 12 -> lift DOWN -> forward 12
- *   -> wait 1 s -> back 8 -> forward 8 -> wait 1 s -> back 8 -> lift UP -> gate closed -> left 35 -> turret back to its start angle -> stop everything.
+ *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 15 deg left -> back 14 -> left 12 -> lift DOWN
+ *   -> flywheel -50 RPM -> forward 12 -> wait 3 s -> back 8 -> forward 8 -> wait 3 s -> back 8 -> lift UP -> gate closed -> turret starts back to its start angle -> left 35 -> wait until the turret is back -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
@@ -35,17 +35,20 @@ public class Auto2RedFlower extends LinearOpMode {
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back
     public static double SECOND_MOVE_IN = 12.0;   // forward move after the shift left
-    public static double WAIT_BEFORE_BACK_SEC = 1.0;  // wait after the forward move, before moving back
+    public static double WAIT_BEFORE_BACK_SEC = 3.0;  // wait after the forward move, before moving back
     public static double BACK_IN = 8.0;           // move back after the wait
     public static double FORWARD_2_IN = 8.0;      // forward move after the second back
-    public static double WAIT_2_SEC = 1.0;        // wait after that forward move
+    public static double WAIT_2_SEC = 3.0;        // wait after that forward move
     public static double BACK_2_IN = 8.0;         // move back after that wait
+    public static double FLYWHEEL_RPM_REDUCTION = 50.0; // flywheel RPM lowered by this much after the right lift goes DOWN, for the rest of the auto
     public static double FINAL_SHIFT_LEFT_IN = 35.0; // last sideways shift to the left
     public static double TURRET_LEFT_DEG = 15.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
     private DcMotorEx turret; // null if the turret is not in the robot configuration
+    private int turretTargetTicks = 0;                   // where the turret should be; re-sent to the motor on EVERY loop (like 1RedCamera)
+    private boolean turretControl = false;               // true once the turret has been given a target by this auto
     private double smoothedTargetRPM = 0.0;
 
     @Override
@@ -146,8 +149,8 @@ public class Auto2RedFlower extends LinearOpMode {
         int originalTurretTicks = (turret != null) ? turret.getCurrentPosition() : 0;
         if (turret != null) {
             double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
-            turret.setTargetPosition(originalTurretTicks + (int) Math.round(TURRET_LEFT_DEG * ticksPerDeg));
-            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+            turretTargetTicks = originalTurretTicks + (int) Math.round(TURRET_LEFT_DEG * ticksPerDeg);
+            turretControl = true; // updateFlywheel() now sends this target to the turret on every loop
         }
 
         moveAlongHeading(drive, -EARLY_BACK_IN);   // move back 14
@@ -156,12 +159,16 @@ public class Auto2RedFlower extends LinearOpMode {
         // Right lift DOWN (same position as teleop's bumper-held DOWN).
         if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_DOWN_POS);
 
+        // Flywheel target is lowered by FLYWHEEL_RPM_REDUCTION (50) for the rest of the auto.
+        flywheelTargetRPM -= FLYWHEEL_RPM_REDUCTION;
+        flywheelRPM = flywheelTargetRPM;
+
         moveAlongHeading(drive, SECOND_MOVE_IN);   // move forward 12
-        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");   // wait 1 s
+        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");   // wait 3 s
         moveAlongHeading(drive, -BACK_IN);         // move back 8
 
         moveAlongHeading(drive, FORWARD_2_IN);     // move forward 8
-        holdFlywheel(flywheelRPM, WAIT_2_SEC, "Waiting");             // wait 1 s
+        holdFlywheel(flywheelRPM, WAIT_2_SEC, "Waiting");             // wait 3 s
         moveAlongHeading(drive, -BACK_2_IN);       // move back 8
 
         // Right lift UP.
@@ -170,16 +177,17 @@ public class Auto2RedFlower extends LinearOpMode {
         // Close the gate.
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
 
+        // Turret MOTOR starts going back to the angle it had BEFORE the left turn (the original start position) now,
+        // so it travels during the final shift left (same idea as 1RedCamera: the target is re-sent every loop).
+        turretTargetTicks = originalTurretTicks;
+
         shiftSideways(drive, FINAL_SHIFT_LEFT_IN); // shift left 35
 
-        // Turret MOTOR goes back to the angle it had BEFORE the 15 deg left turn (the original start position), like 1RedCamera.
+        // Make sure the turret has arrived back at its original angle before everything is stopped (waits up to 3 s).
         if (turret != null) {
-            turret.setTargetPosition(originalTurretTicks);
-            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
-            // give the turret up to 3 s to get there before everything is stopped
             ElapsedTime turretTimer = new ElapsedTime();
-            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 3.0) {
-                updateFlywheel(flywheelTargetRPM);
+            while (opModeIsActive() && Math.abs(turret.getCurrentPosition() - originalTurretTicks) > 8 && turretTimer.seconds() < 3.0) {
+                updateFlywheel(flywheelTargetRPM); // also re-sends the turret target
                 telemetry.addData("Turret", "returning: %d -> %d ticks", turret.getCurrentPosition(), originalTurretTicks);
                 telemetry.update();
                 sleep(20);
@@ -254,6 +262,11 @@ public class Auto2RedFlower extends LinearOpMode {
 
     /** One control step, same slew limit and proportional correction as StrikersConfig. */
     private double updateFlywheel(double targetRPM) {
+        // Re-send the turret target on every loop (moves, waits and the final wait), so it keeps driving to it. 0.25 power, RUN_TO_POSITION.
+        if (turret != null && turretControl) {
+            turret.setTargetPosition(turretTargetTicks);
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+        }
         double maxRPMChangePerLoop = 60.0;
         smoothedTargetRPM += Range.clip(targetRPM - smoothedTargetRPM,
                 -maxRPMChangePerLoop, maxRPMChangePerLoop);
