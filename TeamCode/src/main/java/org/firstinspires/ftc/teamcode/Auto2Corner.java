@@ -17,24 +17,24 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * Start 2 corner: move right, wait until 15 s have passed since the start of the move, shoot, then move away.
- * No camera and no AprilTag check; the 15 s is a fixed time.
+ * Start 2 corner: move right, wait until 12 s have passed since the start of the move, shoot, then move away.
+ * No camera and no AprilTag check; the 12 s is a fixed time.
  *
- * Move right 20 -> stay still until 15 s since the start of the move -> turret 30 deg left -> flywheel on (gate open, intake off), wait 3 s
- *   -> intake on, wait 3 s (shot) -> gate closed -> left 20 -> back 10 -> stop everything.
- * Flywheel RPM is fixed at 3000 in this file (not from the battery). The turret must be at its CENTER (0 deg) home position when the auto starts.
+ * Move right 20 -> stay still until 12 s since the start of the move -> turret 27 deg left -> flywheel on at 2900 (gate open, intake off), wait 6 s
+ *   -> intake on, wait 3 s (shot) -> gate closed -> left 20 -> back 10 -> turret back to 0 -> stop everything.
+ * Flywheel RPM is fixed at 2900 in this file (not from the battery). The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
 @Autonomous(name = "2Corner", group = "Auto")
 public class Auto2Corner extends LinearOpMode {
 
-    public static double WAIT_TOTAL_SEC = 15.0;   // the robot waits until this many seconds have passed since the start of the first move
-    public static double FLYWHEEL_RPM = 3000.0;   // fixed flywheel speed for this auto only (not from the battery)
+    public static double WAIT_TOTAL_SEC = 12.0;   // the robot waits until this many seconds have passed since the start of the first move
+    public static double FLYWHEEL_RPM = 2900.0;   // fixed flywheel speed for this auto only (not from the battery)
     private double flywheelTargetRPM = FLYWHEEL_RPM;
-    public static double SPINUP_WAIT_SEC = 3.0;   // flywheel on, gate already open, intake off
+    public static double SPINUP_WAIT_SEC = 6.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
     public static double MOVE_RIGHT_IN = 20.0;    // first move: right
-    public static double TURRET_LEFT_DEG = 30.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home. If it turns the wrong way, make it negative
+    public static double TURRET_LEFT_DEG = 27.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home. If it turns the wrong way, make it negative
     public static double MOVE_LEFT_IN = 20.0;     // after the shot: move left
     public static double MOVE_BACK_IN = 10.0;     // after the shot: move back
 
@@ -122,14 +122,26 @@ public class Auto2Corner extends LinearOpMode {
             turret.setPower(StrikersConfig.TURRET_MAX_POWER);
         }
 
-        // 4-6. Flywheel on (gate open, intake off), wait 3 s -> intake on, wait 3 s (shot) -> gate closed.
+        // 4-6. Flywheel on (gate open, intake off), wait 6 s -> intake on, wait 3 s (shot) -> gate closed.
         flywheelOn = true;
         runOpeningSteps(intake, gate, flywheelRPM);
 
         shiftSideways(drive, MOVE_LEFT_IN);        // 7. move left 20
         moveAlongHeading(drive, -MOVE_BACK_IN);    // 8. move back 10
 
-        // 9. stop everything
+        // 9. Turret MOTOR goes back to the 0 deg home position.
+        if (turret != null) {
+            turret.setTargetPosition(0);
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+            // give the turret up to 2 s to get back to 0 before everything is stopped
+            ElapsedTime turretTimer = new ElapsedTime();
+            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 2.0) {
+                updateFlywheel(flywheelTargetRPM);
+                sleep(20);
+            }
+        }
+
+        // 10. stop everything
 
         stopEverything(drive, intake, gate);
     }
@@ -182,7 +194,7 @@ public class Auto2Corner extends LinearOpMode {
         shooter1.setPower(0.0);
         shooter2.setPower(0.0);
         intake.setPower(0.0);
-        if (turret != null) turret.setPower(0.0);
+        // (the turret has already been sent back to 0 deg in step 9)
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
         drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
         telemetry.addData("Status", "Done - everything stopped");
