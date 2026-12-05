@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
  * Opening: flywheel on (gate open) -> wait 2 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
- *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> forward 4 -> shift left 48 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
+ *   -> lift DOWN -> forward 8 -> lift UP -> wait 1 -> stop intake -> forward 4 -> shift left 48 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: shift right 28 -> flywheel -20 RPM -> back 100 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 16 -> gate open, wait 0.5
@@ -165,8 +165,8 @@ public class Auto1RedCamera extends LinearOpMode {
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
         liftDown(intakeLiftRight);                                            // 7. right lift DOWN
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
-        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait
-        liftUp(intakeLiftRight);                                              // 10. right lift UP
+        liftUp(intakeLiftRight);                                              // 9. right lift UP
+        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 10. wait
         intake.setPower(0.0);                                                 //     stop intake
         moveAlongHeading(drive, OPEN_FORWARD_2_IN);                           //     forward 4
         // 11. shift left, looking for the RED AprilTag WHILE driving (the search window starts now).
