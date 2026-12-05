@@ -39,7 +39,6 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the BLUE AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double GATE_OPEN_INTAKE_POWER = 0.3; // intake power while the gate is open (kept in this file so the PR needs no config change)
     public static double SPINUP_WAIT_SEC = 2.0;
     public static double SHOOT_WAIT_SEC = 1.0;
     public static double OPEN_BACK_IN = 10.0;
@@ -74,8 +73,8 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
     private boolean searchingTag = false;                // true while the tag search window is open
     private LimelightShooterSubsystem vision;
     private DcMotorEx turret;                            // null if the turret is not in the robot configuration
-    private DcMotorEx intakeMotor;                      // intake motor, driven from updateFlywheel() so it can be slowed while the gate is open
-    private boolean intakeOn = false;                    // intake requested ON (full power, or GATE_OPEN_INTAKE_POWER while the gate is open)
+    private DcMotorEx intakeMotor;                      // intake motor, driven from updateFlywheel()
+    private boolean intakeOn = false;                    // intake requested ON (always full power)
     private boolean gateIsOpen = true;                   // gate starts OPEN
     private double lastIntakePower = Double.NaN;
     private double manualTurretAngle = 0.0;              // fixed turret angle used while manualTurret is true
@@ -156,7 +155,7 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
         holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
-        setIntake(true);                                                      // 3. intake on (0.3 power while the gate is open)
+        setIntake(true);                                                      // 3. intake on (normal speed)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
         gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
         gateIsOpen = false;
@@ -358,11 +357,11 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
         applyIntake();
     }
 
-    /** Intake runs full power, but only GATE_OPEN_INTAKE_POWER while the gate is open. */
+    /** Intake runs at the normal full power whenever it is ON (it is NOT slowed while the gate is open). */
     private void applyIntake() {
         if (intakeMotor == null) return;
         double p = !intakeOn ? 0.0
-                : (gateIsOpen ? Math.min(StrikersConfig.INTAKE_POWER, GATE_OPEN_INTAKE_POWER) : StrikersConfig.INTAKE_POWER);
+                : StrikersConfig.INTAKE_POWER; // always the normal (full) intake power, even while the gate is open
         if (p != lastIntakePower) {
             intakeMotor.setPower(p);
             lastIntakePower = p;
