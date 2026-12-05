@@ -20,8 +20,8 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 2: look for a RED AprilTag, shoot once, then pick up at the flower and park.
  *
  * Look for a RED AprilTag (up to 7 s) -> flywheel on (gate already open) -> wait 3 s
- *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 20 deg left -> back 14 -> left 12 -> lift DOWN -> forward 12
- *   -> wait 1 s -> back 8 -> forward 8 -> wait 1 s -> back 8 -> lift UP -> gate closed -> left 35 -> turret 20 deg right (from where it is) -> stop everything.
+ *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 15 deg left -> back 14 -> left 12 -> lift DOWN -> forward 12
+ *   -> wait 1 s -> back 8 -> forward 8 -> wait 1 s -> back 8 -> lift UP -> gate closed -> left 35 -> turret 15 deg right (from where it is) -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
@@ -41,8 +41,8 @@ public class Auto2RedFlower extends LinearOpMode {
     public static double WAIT_2_SEC = 1.0;        // wait after that forward move
     public static double BACK_2_IN = 8.0;         // move back after that wait
     public static double FINAL_SHIFT_LEFT_IN = 35.0; // last sideways shift to the left
-    public static double TURRET_RIGHT_END_DEG = 20.0; // at the end the turret MOTOR turns this far RIGHT from wherever it is now (not back to an absolute 0)
-    public static double TURRET_LEFT_DEG = 20.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
+    public static double TURRET_RIGHT_END_DEG = 15.0; // at the end the turret MOTOR turns this far RIGHT from wherever it is now (not back to an absolute 0)
+    public static double TURRET_LEFT_DEG = 15.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -143,7 +143,7 @@ public class Auto2RedFlower extends LinearOpMode {
 
         // The gate stays OPEN after the shot (no close here).
 
-        // Turret MOTOR turns 20 deg to the left from the 0 deg home position.
+        // Turret MOTOR turns 15 deg to the left from the 0 deg home position.
         if (turret != null) {
             double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
             double deg = Range.clip(TURRET_LEFT_DEG, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
@@ -173,7 +173,7 @@ public class Auto2RedFlower extends LinearOpMode {
 
         shiftSideways(drive, FINAL_SHIFT_LEFT_IN); // shift left 35
 
-        // Turret MOTOR turns 20 deg to the RIGHT from its current angle (a relative move, not "go to 0").
+        // Turret MOTOR turns 15 deg to the RIGHT from its current angle (a relative move, not "go to 0").
         if (turret != null) {
             double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
             turret.setTargetPosition(turret.getCurrentPosition() - (int) Math.round(TURRET_RIGHT_END_DEG * ticksPerDeg));
