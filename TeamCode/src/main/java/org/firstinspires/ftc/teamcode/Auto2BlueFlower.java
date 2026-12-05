@@ -17,12 +17,12 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * BLUE alliance, Start 2: look for a BLUE AprilTag, then shoot twice with a move in between.
+ * BLUE alliance, Start 2: look for a BLUE AprilTag, shoot once, then pick up at the flower and park.
  *
  * Look for a BLUE AprilTag (up to 7 s) -> flywheel on (gate already open) -> wait 3 s
- *   -> intake on, wait 3 s (shooting) -> gate closed -> back 14 -> left 12 -> lift DOWN -> forward 12
- *   -> wait 1 s -> back 8 -> lift UP -> right 12 -> forward 8
- *   -> gate open, wait 3 s (second shot) -> gate closed -> back 8 -> left 50 -> stop everything.
+ *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 20 deg left -> back 14 -> left 12 -> lift DOWN -> forward 12
+ *   -> wait 1 s -> back 8 -> forward 8 -> wait 1 s -> back 8 -> lift UP -> gate closed -> left 35 -> turret 20 deg right (from where it is) -> stop everything.
+ * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
 @Autonomous(name = "2BlueFlower", group = "Auto")
@@ -37,15 +37,16 @@ public class Auto2BlueFlower extends LinearOpMode {
     public static double SECOND_MOVE_IN = 12.0;   // forward move after the shift left
     public static double WAIT_BEFORE_BACK_SEC = 1.0;  // wait after the forward move, before moving back
     public static double BACK_IN = 8.0;           // move back after the wait
-    public static double SHIFT_RIGHT_IN = 12.0;   // shift right after moving back
-    public static double FORWARD_BEFORE_SHOT_IN = 8.0; // forward move before the second shot
-    public static double SECOND_SHOT_SEC = 3.0;   // gate open, second shot
-    public static double SECOND_SHOT_RPM_REDUCTION = 50.0; // flywheel RPM lowered by this much from the second gate open onward
-    public static double BACK_AFTER_SHOT_IN = 8.0; // move back after the second shot
-    public static double FINAL_SHIFT_LEFT_IN = 50.0; // last sideways shift to the left
+    public static double FORWARD_2_IN = 8.0;      // forward move after the second back
+    public static double WAIT_2_SEC = 1.0;        // wait after that forward move
+    public static double BACK_2_IN = 8.0;         // move back after that wait
+    public static double FINAL_SHIFT_LEFT_IN = 35.0; // last sideways shift to the left
+    public static double TURRET_RIGHT_END_DEG = 20.0; // at the end the turret MOTOR turns this far RIGHT from wherever it is now (not back to an absolute 0)
+    public static double TURRET_LEFT_DEG = 20.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
+    private DcMotorEx turret; // null if the turret is not in the robot configuration
     private double smoothedTargetRPM = 0.0;
 
     @Override
@@ -88,6 +89,19 @@ public class Auto2BlueFlower extends LinearOpMode {
         shooter2.setDirection(StrikersConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
+        // Turret, same setup as teleop. The turret must be at its CENTER home position when the auto starts.
+        try {
+            turret = hardwareMap.get(DcMotorEx.class, StrikersConfig.TURRET_NAME);
+            turret.setDirection(StrikersConfig.TURRET_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            turret.setTargetPosition(0);
+            turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+        } catch (Exception e) {
+            turret = null;
+        }
+
         // Vision (Limelight 3A or Logitech C270, whichever is connected)
         LimelightShooterSubsystem vision = new LimelightShooterSubsystem(hardwareMap);
 
@@ -127,37 +141,50 @@ public class Auto2BlueFlower extends LinearOpMode {
         intake.setPower(StrikersConfig.INTAKE_POWER);
         holdFlywheel(flywheelRPM, SHOOT_WAIT_SEC, "Shooting (gate already open)");
 
-        // Close the gate.
-        gate.setPosition(StrikersConfig.CLOSED_POSITION);
+        // The gate stays OPEN after the shot (no close here).
 
-        moveAlongHeading(drive, -EARLY_BACK_IN);   // move back
-        shiftSideways(drive, SHIFT_LEFT_IN);       // shift left
+        // Turret MOTOR turns 20 deg to the left from the 0 deg home position.
+        if (turret != null) {
+            double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
+            double deg = Range.clip(TURRET_LEFT_DEG, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
+            turret.setTargetPosition((int) Math.round(deg * ticksPerDeg));
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+        }
+
+        moveAlongHeading(drive, -EARLY_BACK_IN);   // move back 14
+        shiftSideways(drive, SHIFT_LEFT_IN);       // shift left 12
 
         // Right lift DOWN (same position as teleop's bumper-held DOWN).
         if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_DOWN_POS);
 
-        moveAlongHeading(drive, SECOND_MOVE_IN);   // move forward
+        moveAlongHeading(drive, SECOND_MOVE_IN);   // move forward 12
+        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");   // wait 1 s
+        moveAlongHeading(drive, -BACK_IN);         // move back 8
 
-        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");
-
-        moveAlongHeading(drive, -BACK_IN);         // move back
+        moveAlongHeading(drive, FORWARD_2_IN);     // move forward 8
+        holdFlywheel(flywheelRPM, WAIT_2_SEC, "Waiting");             // wait 1 s
+        moveAlongHeading(drive, -BACK_2_IN);       // move back 8
 
         // Right lift UP.
         if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
 
-        shiftSideways(drive, -SHIFT_RIGHT_IN);     // shift right
-        moveAlongHeading(drive, FORWARD_BEFORE_SHOT_IN); // move forward
-
-        // Gate open, wait (second shot), then gate closed.
-        // Second shot: flywheel runs SECOND_SHOT_RPM_REDUCTION slower, for the rest of the auto.
-        flywheelTargetRPM -= SECOND_SHOT_RPM_REDUCTION;
-        flywheelRPM = flywheelTargetRPM;
-        if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
-        holdFlywheel(flywheelRPM, SECOND_SHOT_SEC, "Gate open (second shot)");
+        // Close the gate.
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
 
-        moveAlongHeading(drive, -BACK_AFTER_SHOT_IN); // move back
-        shiftSideways(drive, FINAL_SHIFT_LEFT_IN); // shift left
+        shiftSideways(drive, FINAL_SHIFT_LEFT_IN); // shift left 35
+
+        // Turret MOTOR turns 20 deg to the RIGHT from its current angle (a relative move, not "go to 0").
+        if (turret != null) {
+            double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
+            turret.setTargetPosition(turret.getCurrentPosition() - (int) Math.round(TURRET_RIGHT_END_DEG * ticksPerDeg));
+            turret.setPower(StrikersConfig.TURRET_MAX_POWER);
+            // give the turret up to 2 s to finish the move before everything is stopped
+            ElapsedTime turretTimer = new ElapsedTime();
+            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 2.0) {
+                updateFlywheel(flywheelTargetRPM);
+                sleep(20);
+            }
+        }
 
         stopEverything(drive, intake, gate);
     }
@@ -194,6 +221,7 @@ public class Auto2BlueFlower extends LinearOpMode {
         shooter1.setPower(0.0);
         shooter2.setPower(0.0);
         intake.setPower(0.0);
+        if (turret != null) turret.setPower(0.0);
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
         drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
         telemetry.addData("Status", "Done - everything stopped");
