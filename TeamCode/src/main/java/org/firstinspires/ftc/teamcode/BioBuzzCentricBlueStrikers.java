@@ -334,6 +334,8 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             telemetry.addData("Tune: Tag Angle tx (deg, last seen)", lastTuneTx);
             telemetry.addData("Tune: Tag Distance (in, last seen)", lastTuneDistance);
             telemetry.addData("Tune: Limelight Staleness (ms)", visionSubsystem.getLastStalenessMs());
+            telemetry.addData("Tune: Dist raw 3D pose (in, -1 = none)", visionSubsystem.getPoseDistanceIn());
+            telemetry.addData("Tune: Dist raw trig (in)", visionSubsystem.getTrigDistanceIn());
             telemetry.addData("Tune: Flywheel Target RPM", currentTargetRPM);
             telemetry.addData("Tune: Flywheel Measured RPM", actualRPM1);
             telemetry.addData("Tune: Turret Target (deg)", targetTurretAngle);

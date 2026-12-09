@@ -103,6 +103,8 @@ public class LimelightShooterSubsystem {
     private int lockedTagId = -1;
     private boolean targetLocked = false;
     private final ElapsedTime sinceTargetSeen = new ElapsedTime();
+    private double lastPoseDistanceIn = Double.NaN; // raw 3D range of the last matched tag (NaN = no 3D pose), for telemetry
+    private double lastTrigDistanceIn = Double.NaN; // raw angle-based distance of the last matched tag, for telemetry
     private long lastStalenessMs = -1;     // age of the newest Limelight result in ms (-1 = none), for telemetry
     private boolean holdingLostTarget = false; // true while targetVisible is only a brief hold (no fresh data)
 
@@ -298,8 +300,9 @@ public class LimelightShooterSubsystem {
                     tx = matchedFiducial.getTargetXDegrees();
                     ty = matchedFiducial.getTargetYDegrees();
 
-                    double distance = USE_3D_DISTANCE ? distanceFromPose(matchedFiducial) : Double.NaN;
-                    if (Double.isNaN(distance)) distance = distanceFromTrig(ty);
+                    lastPoseDistanceIn = USE_3D_DISTANCE ? distanceFromPose(matchedFiducial) : Double.NaN;
+                    lastTrigDistanceIn = distanceFromTrig(ty);
+                    double distance = Double.isNaN(lastPoseDistanceIn) ? lastTrigDistanceIn : lastPoseDistanceIn;
                     if (!Double.isNaN(distance)) {
                         calculatedDistanceInches = Range.clip(distance, MIN_DISTANCE_IN, MAX_DISTANCE_IN);
                     }
@@ -461,6 +464,16 @@ public class LimelightShooterSubsystem {
     /** Age (ms) of the newest Limelight result, or -1 if there is none. If this is often above MAX_RESULT_STALENESS_MS, results get dropped. */
     public long getLastStalenessMs() {
         return lastStalenessMs;
+    }
+
+    /** Raw (unclipped) 3D range in inches from the last matched Limelight tag, or -1 if the pipeline gave no 3D pose. */
+    public double getPoseDistanceIn() {
+        return Double.isNaN(lastPoseDistanceIn) ? -1.0 : lastPoseDistanceIn;
+    }
+
+    /** Raw (unclipped) angle-based distance in inches from the last matched Limelight tag, or -1 if invalid. */
+    public double getTrigDistanceIn() {
+        return Double.isNaN(lastTrigDistanceIn) ? -1.0 : lastTrigDistanceIn;
     }
 
     public CameraType getCameraType() {
