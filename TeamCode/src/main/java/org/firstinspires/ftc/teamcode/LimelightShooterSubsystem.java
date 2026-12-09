@@ -48,7 +48,7 @@ public class LimelightShooterSubsystem {
     public static double LIMELIGHT_LENS_HEIGHT_INCHES = 12.0;
     public static double TARGET_CENTER_HEIGHT_INCHES = 36.0;
     public static double LIMELIGHT_MOUNT_ANGLE_DEG = 45.0;     // 45 degree upward camera mounting pitch angle
-    public static int DESIRED_TAG_ID = -1;                 // -1 targets any AprilTag
+    public static int DESIRED_TAG_ID = -1;                 // -1 = lock the tag nearest the center; set e.g. 31 to ONLY ever use that tag (Limelight)
 
     // Limelight data freshness / distance (ported from Warriors)
     public static long MAX_RESULT_STALENESS_MS = 100;      // ignore Limelight results older than this
@@ -273,12 +273,13 @@ public class LimelightShooterSubsystem {
                     }
                 }
 
-                // 2. Lock acquisition
-                if (matchedFiducial == null) {
+                // 2. Lock acquisition - only when NOT locked. If the locked tag flickers out of this frame we hold
+                //    the lock (see update()) instead of jumping to the other tag, which made the turret swap between 31 and 32.
+                if (matchedFiducial == null && lockedTagId == -1) {
                     double bestTx = Double.MAX_VALUE;
                     for (LLResultTypes.FiducialResult fiducial : fiducials) {
                         int fid = fiducial.getFiducialId();
-                        if (isAllianceTag(fid, isRedAlliance)) {
+                        if (isAllianceTag(fid, isRedAlliance) && (DESIRED_TAG_ID < 0 || fid == DESIRED_TAG_ID)) {
                             double absTx = Math.abs(fiducial.getTargetXDegrees());
                             if (absTx < bestTx) {
                                 bestTx = absTx;
@@ -379,8 +380,8 @@ public class LimelightShooterSubsystem {
                 }
             }
 
-            // 2. Lock acquisition
-            if (matchedDetection == null) {
+            // 2. Lock acquisition - only when NOT locked (a flicker holds the lock instead of switching tags)
+            if (matchedDetection == null && lockedTagId == -1) {
                 double bestBearing = Double.MAX_VALUE;
                 for (AprilTagDetection detection : currentDetections) {
                     if (detection == null) continue;
