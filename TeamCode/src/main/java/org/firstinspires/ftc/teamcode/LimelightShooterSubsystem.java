@@ -8,11 +8,14 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
@@ -46,6 +49,13 @@ public class LimelightShooterSubsystem {
     public static double TARGET_CENTER_HEIGHT_INCHES = 36.0;
     public static double LIMELIGHT_MOUNT_ANGLE_DEG = 45.0;     // 45 degree upward camera mounting pitch angle
     public static int DESIRED_TAG_ID = -1;                 // -1 targets any AprilTag
+
+    // Limelight data freshness / distance (ported from Warriors)
+    public static long MAX_RESULT_STALENESS_MS = 100;      // ignore Limelight results older than this
+    public static double LOST_TARGET_HOLD_MS = 300.0;      // keep the last target this long after it disappears
+    public static boolean USE_3D_DISTANCE = true;          // true = Limelight 3D tag pose (straight-line range); false = mount-angle trig
+    public static double MIN_DISTANCE_IN = 12.0;
+    public static double MAX_DISTANCE_IN = 144.0;
 
     public static double TURRET_AUTO_AIM_GAIN = 0.35;      // Damped gain (0.35) to eliminate momentum overshooting/oscillation
     public static double TURRET_AIM_OFFSET_DEG = 0.0;      // Horizontal offset angle (in degrees) from AprilTag center to target basket
@@ -92,8 +102,8 @@ public class LimelightShooterSubsystem {
     // Target Lock-On State
     private int lockedTagId = -1;
     private boolean targetLocked = false;
-    private int framesSinceTagSeen = 0;
-    private static final int MAX_PERSISTENCE_FRAMES = 10; // Persistence during brief vision occlusion (~300ms)
+    private final ElapsedTime sinceTargetSeen = new ElapsedTime();
+    private boolean holdingLostTarget = false; // true while targetVisible is only a brief hold (no fresh data)
 
     public LimelightShooterSubsystem(HardwareMap hardwareMap) {
         activeCameraType = CameraType.NONE;
@@ -198,7 +208,7 @@ public class LimelightShooterSubsystem {
         lockedTagId = -1;
         targetLocked = false;
         targetVisible = false;
-        framesSinceTagSeen = 0;
+        holdingLostTarget = false;
     }
 
     /**
@@ -216,18 +226,20 @@ public class LimelightShooterSubsystem {
             updateLogitechC270(isRedAlliance);
         }
 
-        // Persistence handling if tag is briefly lost in current frame
-        if (!targetVisible) {
-            if (targetLocked && framesSinceTagSeen < MAX_PERSISTENCE_FRAMES) {
-                framesSinceTagSeen++;
+        // Persistence handling if tag is briefly lost in current frame (time-based hold)
+        holdingLostTarget = false;
+        if (targetVisible) {
+            sinceTargetSeen.reset();
+        } else {
+            if (targetLocked && sinceTargetSeen.milliseconds() < LOST_TARGET_HOLD_MS) {
                 targetVisible = true; // Retain target lock and distance during brief occlusion
+                holdingLostTarget = true; // turret holds still: tx is old data
             } else {
                 targetLocked = false;
                 lockedTagId = -1;
                 detectedTagId = -1;
                 tx = 0.0;
                 ty = 0.0;
-                framesSinceTagSeen = 0;
             }
         }
     }
@@ -238,7 +250,7 @@ public class LimelightShooterSubsystem {
     private void updateLimelight(boolean isRedAlliance) {
         LLResult result = (limelight != null) ? limelight.getLatestResult() : null;
 
-        if (result != null && result.isValid()) {
+        if (result != null && result.isValid() && result.getStaleness() <= MAX_RESULT_STALENESS_MS) {
             List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
 
             if (fiducials != null && !fiducials.isEmpty()) {
@@ -282,18 +294,35 @@ public class LimelightShooterSubsystem {
                     detectedTagId = lockedTagId;
                     tx = matchedFiducial.getTargetXDegrees();
                     ty = matchedFiducial.getTargetYDegrees();
-                    framesSinceTagSeen = 0;
 
-                    double angleToTargetRad = Math.toRadians(LIMELIGHT_MOUNT_ANGLE_DEG + ty);
-                    double heightDifference = TARGET_CENTER_HEIGHT_INCHES - LIMELIGHT_LENS_HEIGHT_INCHES;
-
-                    if (Math.tan(angleToTargetRad) > 0) {
-                        double rawDistance = heightDifference / Math.tan(angleToTargetRad);
-                        calculatedDistanceInches = Range.clip(rawDistance, 12.0, 144.0);
+                    double distance = USE_3D_DISTANCE ? distanceFromPose(matchedFiducial) : Double.NaN;
+                    if (Double.isNaN(distance)) distance = distanceFromTrig(ty);
+                    if (!Double.isNaN(distance)) {
+                        calculatedDistanceInches = Range.clip(distance, MIN_DISTANCE_IN, MAX_DISTANCE_IN);
                     }
                 }
             }
         }
+    }
+
+    /** Straight-line camera-to-tag range from the Limelight 3D pose, or NaN if the pipeline gives no pose. */
+    private static double distanceFromPose(LLResultTypes.FiducialResult f) {
+        try {
+            Pose3D pose = f.getTargetPoseCameraSpace();
+            if (pose == null || pose.getPosition() == null) return Double.NaN;
+            Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
+            double range = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+            return range > 0.0 ? range : Double.NaN; // all zeros = 3D not enabled in the pipeline
+        } catch (Exception e) {
+            return Double.NaN;
+        }
+    }
+
+    /** Floor distance from the mount height and angle, or NaN if the geometry is invalid. */
+    private static double distanceFromTrig(double tyDeg) {
+        double tan = Math.tan(Math.toRadians(LIMELIGHT_MOUNT_ANGLE_DEG + tyDeg));
+        if (tan <= 0) return Double.NaN;
+        return (TARGET_CENTER_HEIGHT_INCHES - LIMELIGHT_LENS_HEIGHT_INCHES) / tan;
     }
 
     /**
@@ -411,9 +440,8 @@ public class LimelightShooterSubsystem {
                 if (matchedDetection.ftcPose != null) {
                     tx = matchedDetection.ftcPose.bearing;     // Horizontal angle offset in degrees
                     ty = matchedDetection.ftcPose.elevation;   // Elevation angle in degrees
-                    calculatedDistanceInches = Range.clip(matchedDetection.ftcPose.range, 12.0, 144.0); // 3D Distance in inches
+                    calculatedDistanceInches = Range.clip(matchedDetection.ftcPose.range, MIN_DISTANCE_IN, MAX_DISTANCE_IN); // 3D Distance in inches
                 }
-                framesSinceTagSeen = 0;
             }
         } else {
             tagsSeenSummary = "None";
@@ -531,7 +559,7 @@ public class LimelightShooterSubsystem {
      * Returns the current angle unchanged if both sets are not visible.
      */
     public double getTurretTargetAngleToMidpoint(double currentTurretAngleDeg) {
-        if (!hasBothTagSets()) return currentTurretAngleDeg;
+        if (!hasBothTagSets() || holdingLostTarget) return currentTurretAngleDeg;
         double errorTx = getMidpointTx() - TURRET_AIM_OFFSET_DEG;
         if (Math.abs(errorTx) <= AIM_DEADBAND_DEG) return currentTurretAngleDeg;
         double desired = currentTurretAngleDeg - (errorTx * TURRET_AUTO_AIM_GAIN);
@@ -544,7 +572,7 @@ public class LimelightShooterSubsystem {
      */
     public double getTurretTargetAngle(double currentTurretAngleDeg) {
         double errorTx = getTxError();
-        if (!targetVisible || Math.abs(errorTx) <= AIM_DEADBAND_DEG) {
+        if (!targetVisible || holdingLostTarget || Math.abs(errorTx) <= AIM_DEADBAND_DEG) {
             return currentTurretAngleDeg;
         }
         double desiredTurretAngle = currentTurretAngleDeg - (errorTx * TURRET_AUTO_AIM_GAIN);
