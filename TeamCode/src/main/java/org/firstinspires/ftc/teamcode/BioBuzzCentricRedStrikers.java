@@ -146,8 +146,8 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
 
         while (opModeIsActive()) {
 
-            // --- Auto-Aim Control (Gamepad 2: Left Bumper / G2.LB = Hold-to-Aim; release = OFF) ---
-            boolean isAutoAimEngaged = gamepad2.left_bumper;
+            // --- Auto-Aim Control (Gamepad 2: Left Bumper / G2.LB = Hold to turn auto-aim OFF; release = ON) ---
+            boolean isAutoAimEngaged = !gamepad2.left_bumper;
 
             // Update Limelight Vision Subsystem: Camera stream & AprilTag processing ONLY run while auto-aim is engaged (saves CPU & battery)
             visionSubsystem.setCameraActive(isAutoAimEngaged);
@@ -310,7 +310,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
                 telemetry.addData("Limelight Target", "[SEARCHING] Looking for RED tags (31, 32, 35, 36)...");
             }
 
-            telemetry.addData("Turret Auto-Aim", "G2.LB Hold: %s (Status: %s)",
+            telemetry.addData("Turret Auto-Aim", "G2.LB Hold = OFF: %s (Status: %s)",
                     gamepad2.left_bumper ? "HELD" : "RELEASED",
                     isAutoAimEngaged ? "ACTIVE" : "OFF (Center Home)");
             telemetry.addData("Turret Angle", "Target: %.1f° | Current: %.1f° (%d ticks)",
