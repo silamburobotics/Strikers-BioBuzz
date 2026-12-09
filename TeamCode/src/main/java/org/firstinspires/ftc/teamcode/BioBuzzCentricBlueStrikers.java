@@ -319,6 +319,18 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2 (Slave): Synced (%.0f%% Pwr)",
                     actualRPM1, shooter2.getPower() * 100.0);
 
+            // --- Tuning values (plain numbers so FTC Dashboard can graph them) ---
+            boolean tagSeen = visionSubsystem.isTargetVisible();
+            telemetry.addData("Tune: Tag Seen (1/0)", tagSeen ? 1 : 0);
+            telemetry.addData("Tune: Tag ID", tagSeen ? visionSubsystem.getDetectedTagId() : -1);
+            telemetry.addData("Tune: Tag Angle tx (deg)", tagSeen ? visionSubsystem.getTxError() : 0.0);
+            telemetry.addData("Tune: Tag Distance (in)", tagSeen ? visionSubsystem.getCalculatedDistanceInches() : 0.0);
+            telemetry.addData("Tune: Flywheel Target RPM", currentTargetRPM);
+            telemetry.addData("Tune: Flywheel Measured RPM", actualRPM1);
+            telemetry.addData("Tune: Turret Target (deg)", targetTurretAngle);
+            telemetry.addData("Tune: Turret Current (deg)", currentTurretAngle);
+            telemetry.addData("Tune: Turret Error (deg)", targetTurretAngle - currentTurretAngle);
+
             telemetry.update();
         }
 
