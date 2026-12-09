@@ -143,6 +143,8 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
         boolean lastIntakeBState = false;
         boolean lastShifterAState = false;
         double lastIntakePower = Double.NaN;
+        double lastTuneDistance = 0.0, lastTuneTx = 0.0; // last real tag values, for the Dashboard graphs
+        int lastTuneTagId = -1;
 
         while (opModeIsActive()) {
 
@@ -239,7 +241,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             double targetShifterPos = isShifterOpen ? StrikersConfig.SHIFTER_OPEN_POSITION : StrikersConfig.SHIFTER_CLOSED_POSITION;
             shifterServo.setPosition(targetShifterPos);
 
-            // --- Turret Auto-Aim to AprilTag when active, otherwise Center Home (0.0°) ---
+            // --- Turret Auto-Aim to AprilTag when active; holds its last target if the tag is lost; Center Home (0.0°) only when auto-aim is OFF ---
             double ticksPerDegree = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
             double currentTurretAngle = turret.getCurrentPosition() / ticksPerDegree;
 
@@ -247,9 +249,10 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
                 if (Math.abs(visionSubsystem.getTxError()) > LimelightShooterSubsystem.AIM_DEADBAND_DEG) {
                     targetTurretAngle = visionSubsystem.getTurretTargetAngle(currentTurretAngle);
                 }
-            } else {
-                targetTurretAngle = 0.0; // Center home position when target is not visible or auto-aim is OFF
+            } else if (!isAutoAimEngaged) {
+                targetTurretAngle = 0.0; // Auto-aim OFF (G2.LB held): go to Center Home
             }
+            // else: auto-aim ON but tag lost/not visible -> keep the last target so the turret holds still instead of returning to center
             targetTurretAngle = Range.clip(targetTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
 
             int targetTurretTicks = (int) Math.round(targetTurretAngle * ticksPerDegree);
@@ -321,10 +324,16 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
 
             // --- Tuning values (plain numbers so FTC Dashboard can graph them) ---
             boolean tagSeen = visionSubsystem.isTargetVisible();
+            if (tagSeen) { // keep the last real values while the tag is lost so the graphs don't drop to 0
+                lastTuneTagId = visionSubsystem.getDetectedTagId();
+                lastTuneTx = visionSubsystem.getTxError();
+                lastTuneDistance = visionSubsystem.getCalculatedDistanceInches();
+            }
             telemetry.addData("Tune: Tag Seen (1/0)", tagSeen ? 1 : 0);
-            telemetry.addData("Tune: Tag ID", tagSeen ? visionSubsystem.getDetectedTagId() : -1);
-            telemetry.addData("Tune: Tag Angle tx (deg)", tagSeen ? visionSubsystem.getTxError() : 0.0);
-            telemetry.addData("Tune: Tag Distance (in)", tagSeen ? visionSubsystem.getCalculatedDistanceInches() : 0.0);
+            telemetry.addData("Tune: Tag ID (last seen)", lastTuneTagId);
+            telemetry.addData("Tune: Tag Angle tx (deg, last seen)", lastTuneTx);
+            telemetry.addData("Tune: Tag Distance (in, last seen)", lastTuneDistance);
+            telemetry.addData("Tune: Limelight Staleness (ms)", visionSubsystem.getLastStalenessMs());
             telemetry.addData("Tune: Flywheel Target RPM", currentTargetRPM);
             telemetry.addData("Tune: Flywheel Measured RPM", actualRPM1);
             telemetry.addData("Tune: Turret Target (deg)", targetTurretAngle);

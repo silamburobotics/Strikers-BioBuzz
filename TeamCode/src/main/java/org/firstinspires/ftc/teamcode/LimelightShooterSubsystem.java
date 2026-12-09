@@ -57,7 +57,7 @@ public class LimelightShooterSubsystem {
     public static double MIN_DISTANCE_IN = 12.0;
     public static double MAX_DISTANCE_IN = 144.0;
 
-    public static double TURRET_AUTO_AIM_GAIN = 0.35;      // Damped gain (0.35) to eliminate momentum overshooting/oscillation
+    public static double TURRET_AUTO_AIM_GAIN = 0.8;       // Fraction of the tag error corrected per loop (was 0.35). Lower if it oscillates
     public static double TURRET_AIM_OFFSET_DEG = 0.0;      // Horizontal offset angle (in degrees) from AprilTag center to target basket
     public static double AIM_DEADBAND_DEG = 1.5;           // Deadband tolerance (1.5°) to prevent hunting/jitter
     public static double TURRET_MIN_ANGLE_DEG = -90.0;
@@ -103,6 +103,7 @@ public class LimelightShooterSubsystem {
     private int lockedTagId = -1;
     private boolean targetLocked = false;
     private final ElapsedTime sinceTargetSeen = new ElapsedTime();
+    private long lastStalenessMs = -1;     // age of the newest Limelight result in ms (-1 = none), for telemetry
     private boolean holdingLostTarget = false; // true while targetVisible is only a brief hold (no fresh data)
 
     public LimelightShooterSubsystem(HardwareMap hardwareMap) {
@@ -249,6 +250,7 @@ public class LimelightShooterSubsystem {
      */
     private void updateLimelight(boolean isRedAlliance) {
         LLResult result = (limelight != null) ? limelight.getLatestResult() : null;
+        lastStalenessMs = (result != null) ? result.getStaleness() : -1;
 
         if (result != null && result.isValid() && result.getStaleness() <= MAX_RESULT_STALENESS_MS) {
             List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
@@ -453,6 +455,11 @@ public class LimelightShooterSubsystem {
      */
     public void update() {
         update(false);
+    }
+
+    /** Age (ms) of the newest Limelight result, or -1 if there is none. If this is often above MAX_RESULT_STALENESS_MS, results get dropped. */
+    public long getLastStalenessMs() {
+        return lastStalenessMs;
     }
 
     public CameraType getCameraType() {
