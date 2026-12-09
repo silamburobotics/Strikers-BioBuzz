@@ -268,7 +268,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             // Dynamic distance-based flywheel RPM calculation
             double manualBaseRPM = isShifterOpen ? StrikersConfig.FLYWHEEL_OPEN_RPM : StrikersConfig.FLYWHEEL_CLOSED_RPM;
             double currentTargetRPM;
-            if (isAutoAimEngaged && visionSubsystem.isTargetVisible()) {
+            if (StrikersConfig.USE_DISTANCE_RPM && isAutoAimEngaged && visionSubsystem.isTargetVisible()) {
                 currentTargetRPM = visionSubsystem.getFlywheelTargetRPM(isShifterOpen, manualBaseRPM);
             } else {
                 currentTargetRPM = manualBaseRPM;
