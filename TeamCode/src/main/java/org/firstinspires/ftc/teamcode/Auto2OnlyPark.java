@@ -110,7 +110,7 @@ public class Auto2OnlyPark extends LinearOpMode {
         while (opModeIsActive() && running) {
             TelemetryPacket packet = new TelemetryPacket();
             running = action.run(packet);
-            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+            if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().sendTelemetryPacket(packet);
         }
     }
 }

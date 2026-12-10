@@ -213,7 +213,7 @@ public class Auto2Corner extends LinearOpMode {
             updateFlywheel(flywheelOn ? flywheelTargetRPM : 0.0); // flywheel stays off during the first move
             TelemetryPacket packet = new TelemetryPacket();
             running = action.run(packet);
-            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+            if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().sendTelemetryPacket(packet);
         }
     }
 

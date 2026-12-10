@@ -154,7 +154,7 @@ public class Auto1ShootPark extends LinearOpMode {
             updateFlywheel(flywheelTargetRPM);
             TelemetryPacket packet = new TelemetryPacket();
             running = action.run(packet);
-            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+            if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().sendTelemetryPacket(packet);
         }
     }
 

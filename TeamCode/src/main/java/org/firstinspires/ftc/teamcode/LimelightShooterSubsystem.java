@@ -134,7 +134,7 @@ public class LimelightShooterSubsystem {
                     limelight.pipelineSwitch(APRILTAG_PIPELINE_INDEX);
                     limelight.start();
                     activeCameraType = CameraType.LIMELIGHT_3A;
-                    FtcDashboard.getInstance().startCameraStream(limelight, 15);
+                    if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().startCameraStream(limelight, 15);
                 } catch (Exception ignored) {
                     limelight = null;
                 }
@@ -172,7 +172,7 @@ public class LimelightShooterSubsystem {
                             .build();
 
                     activeCameraType = CameraType.LOGITECH_C270;
-                    FtcDashboard.getInstance().startCameraStream(visionPortal, 15);
+                    if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().startCameraStream(visionPortal, 15);
                 } catch (Exception ignored) {
                     visionPortal = null;
                     aprilTagProcessor = null;
@@ -652,9 +652,9 @@ public class LimelightShooterSubsystem {
                     visionPortal.resumeLiveView();
                 }
                 if (activeCameraType == CameraType.LIMELIGHT_3A && limelight != null) {
-                    FtcDashboard.getInstance().startCameraStream(limelight, 15);
+                    if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().startCameraStream(limelight, 15);
                 } else if (activeCameraType == CameraType.LOGITECH_C270 && visionPortal != null) {
-                    FtcDashboard.getInstance().startCameraStream(visionPortal, 15);
+                    if (StrikersConfig.DASHBOARD_ENABLED) FtcDashboard.getInstance().startCameraStream(visionPortal, 15);
                 }
             } else {
                 FtcDashboard.getInstance().stopCameraStream();

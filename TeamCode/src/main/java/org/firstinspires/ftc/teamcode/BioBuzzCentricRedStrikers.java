@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -44,7 +45,14 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
 
     @Override
     public void runOpMode() throws InterruptedException {
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        if (StrikersConfig.DASHBOARD_ENABLED) {
+            telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        }
+
+        // Bulk reads: all encoder/sensor values on a hub come back in one transfer instead of one per read (faster loop)
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
 
         // 1. Mecanum Drive Motors
         DcMotorEx leftFront = hardwareMap.get(DcMotorEx.class, StrikersConfig.LEFT_FRONT_NAME);
@@ -145,6 +153,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
         double lastIntakePower = Double.NaN;
         double lastTuneDistance = 0.0, lastTuneTx = 0.0; // last real tag values, for the Dashboard graphs
         int lastTuneTagId = -1;
+        ElapsedTime loopTimer = new ElapsedTime();
 
         while (opModeIsActive()) {
 
@@ -333,6 +342,10 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             telemetry.addData("Tune: Tag ID (last seen)", lastTuneTagId);
             telemetry.addData("Tune: Tag Angle tx (deg, last seen)", lastTuneTx);
             telemetry.addData("Tune: Tag Distance (in, last seen)", lastTuneDistance);
+            double loopMs = loopTimer.milliseconds(); // time since the previous loop
+            loopTimer.reset();
+            telemetry.addData("Tune: Loop Time (ms)", loopMs);
+            telemetry.addData("Tune: Loop Rate (Hz)", loopMs > 0 ? 1000.0 / loopMs : 0.0);
             telemetry.addData("Tune: Limelight Staleness (ms)", visionSubsystem.getLastStalenessMs());
             telemetry.addData("Tune: Dist raw 3D pose (in, -1 = none)", visionSubsystem.getPoseDistanceIn());
             telemetry.addData("Tune: Dist raw trig (in)", visionSubsystem.getTrigDistanceIn());

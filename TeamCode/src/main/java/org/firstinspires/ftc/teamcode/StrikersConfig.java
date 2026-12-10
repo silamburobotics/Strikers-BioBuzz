@@ -53,6 +53,7 @@ public class StrikersConfig {
     public static String MOTOR_1_NAME = "flyWheel1";
     public static String MOTOR_2_NAME = "flyWheel2";
     public static double FLYWHEEL_OPEN_RPM = 2600.0;     // Manual RPM when shifter is OPEN / Nectar mode
+    public static boolean DASHBOARD_ENABLED = false;     // COMPETITION: false = no Dashboard telemetry, no Dashboard camera stream (faster loop). true = for tuning at the pit/practice.
     public static boolean USE_DISTANCE_RPM = false;      // false = fixed RPM (open/closed values below/above). true = add 6 RPM per inch of tag distance in teleop.
     public static double FLYWHEEL_CLOSED_RPM = 2375.0;   // Manual RPM when shifter is CLOSED / Pollen mode
     public static double TICKS_PER_REV = 28.0;         // GoBILDA 6000 RPM motor encoder resolution
