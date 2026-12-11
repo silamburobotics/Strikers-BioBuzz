@@ -18,7 +18,7 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open) -> wait 2 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open) -> wait 5 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> turret 27 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
  * Found:     gate open, wait 1 -> gate closed -> back 26 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 26 -> gate open, wait 1 -> gate closed
@@ -39,7 +39,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 2.0;
+    public static double SPINUP_WAIT_SEC = 5.0;
     public static double SHOOT_WAIT_SEC = 1.0;
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
