@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.util.Range;
  *
  * USE_VELOCITY_CONTROL = true (default): same method as teleop. Shooter 1 runs in RUN_USING_ENCODER and is given a
  * speed with setVelocity, so the motor controller holds the RPM as the battery sags. Shooter 2 copies shooter 1's power.
- * With USE_TUNED_PIDF = true (default) shooter 1 uses the velocity PIDF tuned in teleop (P 1.0, I 0.2, D 0, F 19.7).
+ * By default, shooter 1 keeps the motor controller's existing velocity PIDF coefficients, matching teleop.
  *
  * USE_VELOCITY_CONTROL = false (fallback): the old power formula (target / 6000 + KP * error) plus an integral term (KI)
  * that removes the steady shortfall as the battery drops.
@@ -22,7 +22,7 @@ public class AutoFlywheel {
     public static boolean USE_VELOCITY_CONTROL = true;
 
     // Velocity PIDF for shooter 1 (the values tuned in teleop). USE_TUNED_PIDF = false keeps the motor controller's defaults.
-    public static boolean USE_TUNED_PIDF = true;
+    public static boolean USE_TUNED_PIDF = false;
     public static double VEL_P = 1.0;
     public static double VEL_I = 0.2;
     public static double VEL_D = 0.0;

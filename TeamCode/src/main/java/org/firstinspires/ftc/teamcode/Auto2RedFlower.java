@@ -30,7 +30,7 @@ public class Auto2RedFlower extends LinearOpMode {
 
     public static double TAG_TIMEOUT_SEC = 10.0;  // look for a red AprilTag for up to this long
     private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
-    public static double SPINUP_WAIT_SEC = 4.0;   // flywheel on, gate already open, intake off
+    public static double SPINUP_WAIT_SEC = 1.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 2.0;    // intake on, gate open: shooting
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back
@@ -117,7 +117,7 @@ public class Auto2RedFlower extends LinearOpMode {
         }
 
         double flywheelRPM = flywheelTargetRPM;
-
+         updateFlywheel(flywheelRPM);
         // Look for a RED AprilTag for up to TAG_TIMEOUT_SEC. Stops looking as soon as one is found.
         // The path is the same whether or not a tag is found.
         boolean tagFound = false;
@@ -136,7 +136,7 @@ public class Auto2RedFlower extends LinearOpMode {
         if (!opModeIsActive()) return;
 
         // Flywheel on. The gate is already open and the intake is off.
-        updateFlywheel(flywheelRPM);
+        //updateFlywheel(flywheelRPM);
         holdFlywheel(flywheelRPM, SPINUP_WAIT_SEC, "Spinning up");
 
         // Intake on, then wait (gate is already open, so this is the shooting time).
