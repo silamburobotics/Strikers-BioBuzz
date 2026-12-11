@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 2: look for a RED AprilTag, shoot once, then pick up at the flower and park.
  *
- * Look for a RED AprilTag (up to 7 s) -> flywheel on (gate already open) -> wait 2 s
+ * Look for a RED AprilTag (up to 5 s) -> flywheel on (gate already open) -> wait 5 s
  *   -> intake on, wait 3 s (shooting; the gate stays OPEN) -> turret 13 deg left -> back 14 -> left 12 -> lift DOWN
  *   -> flywheel -50 RPM -> forward 12 -> wait 3 s -> back 8 -> forward 8 -> wait 3 s -> back 8 -> lift UP -> gate closed -> turret starts back to its start angle -> left 35 -> wait until the turret is back -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
@@ -28,9 +28,9 @@ import com.qualcomm.robotcore.util.Range;
 @Autonomous(name = "2RedFlower", group = "Auto")
 public class Auto2RedFlower extends LinearOpMode {
 
-    public static double TAG_TIMEOUT_SEC = 7.0;  // look for a red AprilTag for up to this long
+    public static double TAG_TIMEOUT_SEC = 5.0;  // look for a red AprilTag for up to this long
     private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
-    public static double SPINUP_WAIT_SEC = 2.0;   // flywheel on, gate already open, intake off
+    public static double SPINUP_WAIT_SEC = 5.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back

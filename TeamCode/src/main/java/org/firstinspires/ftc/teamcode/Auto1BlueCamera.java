@@ -18,7 +18,7 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * BLUE alliance, Start 1: shoot, move, look for a BLUE AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open) -> wait 2 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open) -> wait 5 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 8 -> lift UP -> wait 1 -> stop intake -> forward 4 -> shift left 48 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
  * Found:     gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
@@ -39,7 +39,7 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the BLUE AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 2.0;
+    public static double SPINUP_WAIT_SEC = 5.0;
     public static double SHOOT_WAIT_SEC = 1.0;
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
