@@ -79,7 +79,7 @@ public class Auto1ShootGardenShootPark extends LinearOpMode {
         // Flywheels
         shooter1 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_1_NAME);
         shooter2 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_2_NAME);
-        shooter1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        AutoFlywheel.setup(shooter1, shooter2); // shooter 1 velocity control (like teleop); shooter 2 copies its power
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -202,17 +202,7 @@ public class Auto1ShootGardenShootPark extends LinearOpMode {
         smoothedTargetRPM += Range.clip(targetRPM - smoothedTargetRPM,
                 -maxRPMChangePerLoop, maxRPMChangePerLoop);
 
-        double actualRPM1 = (shooter1.getVelocity() * 60.0) / StrikersConfig.TICKS_PER_REV;
-
-        double power = 0.0;
-        if (smoothedTargetRPM > 50.0) {
-            double basePower = smoothedTargetRPM / 6000.0;
-            double errorRPM = smoothedTargetRPM - actualRPM1;
-            double kP = 0.00018;
-            power = Range.clip(basePower + (errorRPM * kP), 0.0, 1.0);
-        }
-        shooter1.setPower(power);
-        shooter2.setPower(power);
-        return actualRPM1;
+        // Same method as teleop (velocity control); see AutoFlywheel
+        return AutoFlywheel.update(shooter1, shooter2, smoothedTargetRPM);
     }
 }
