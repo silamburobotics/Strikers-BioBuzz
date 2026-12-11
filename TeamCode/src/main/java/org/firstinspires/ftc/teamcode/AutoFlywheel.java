@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.util.Range;
  *
  * USE_VELOCITY_CONTROL = true (default): same method as teleop. Shooter 1 runs in RUN_USING_ENCODER and is given a
  * speed with setVelocity, so the motor controller holds the RPM as the battery sags. Shooter 2 copies shooter 1's power.
+ * With USE_TUNED_PIDF = true (default) shooter 1 uses the velocity PIDF tuned in teleop (P 1.0, I 0.2, D 0, F 19.7).
  *
  * USE_VELOCITY_CONTROL = false (fallback): the old power formula (target / 6000 + KP * error) plus an integral term (KI)
  * that removes the steady shortfall as the battery drops.
@@ -19,6 +20,14 @@ import com.qualcomm.robotcore.util.Range;
 public class AutoFlywheel {
 
     public static boolean USE_VELOCITY_CONTROL = true;
+
+    // Velocity PIDF for shooter 1 (the values tuned in teleop). USE_TUNED_PIDF = false keeps the motor controller's defaults.
+    public static boolean USE_TUNED_PIDF = true;
+    public static double VEL_P = 1.0;
+    public static double VEL_I = 0.2;
+    public static double VEL_D = 0.0;
+    public static double VEL_F = 19.7;
+
     public static double KP = 0.00018;          // fallback only: power per RPM of error
     public static double KI = 0.0003;           // fallback only: power per (RPM of error x second)
     public static double MAX_INTEGRAL = 0.2;    // fallback only: limit on the integral's power contribution
@@ -30,6 +39,9 @@ public class AutoFlywheel {
     public static void setup(DcMotorEx shooter1, DcMotorEx shooter2) {
         shooter1.setMode(USE_VELOCITY_CONTROL ? DcMotor.RunMode.RUN_USING_ENCODER : DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        if (USE_VELOCITY_CONTROL && USE_TUNED_PIDF) {
+            shooter1.setVelocityPIDFCoefficients(VEL_P, VEL_I, VEL_D, VEL_F); // same call and values as the tuned teleop
+        }
         integral = 0.0;
         loopTimer.reset();
     }
