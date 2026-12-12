@@ -20,19 +20,20 @@ import com.qualcomm.robotcore.util.Range;
  * Start 2 corner: move right, wait until 12 s have passed since the start of the move, shoot, then move away.
  * No camera and no AprilTag check; the 12 s is a fixed time.
  *
- * Move right 20 -> stay still until 12 s since the start of the move -> turret 27 deg left -> flywheel on at 2900 (gate open, intake off), wait 6 s
- *   -> intake on, wait 3 s (shot) -> gate closed -> turret starts back to its start angle -> left 20 -> back 10 -> wait until the turret is back -> stop everything.
- * Flywheel RPM is fixed at 2900 in this file (not from the battery). The turret must be at its CENTER (0 deg) home position when the auto starts.
+ * Move right 20 -> stay still until 12 s since the start of the move -> turret 27 deg left -> flywheel on at 2500 (gate open, intake off), wait 6 s
+ *   -> intake on at 0.5, wait 4 s (shot) -> gate closed -> turret starts back to its start angle -> left 20 -> back 10 -> wait until the turret is back -> stop everything.
+ * Flywheel RPM is fixed at 2500 in this file (not from the battery). The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
 @Autonomous(name = "2Corner", group = "Auto")
 public class Auto2Corner extends LinearOpMode {
 
     public static double WAIT_TOTAL_SEC = 12.0;   // the robot waits until this many seconds have passed since the start of the first move
-    public static double FLYWHEEL_RPM = 2900.0;   // fixed flywheel speed for this auto only (not from the battery)
+    public static double FLYWHEEL_RPM = 2500.0;   // fixed flywheel speed for this auto only (not from the battery)
     private double flywheelTargetRPM = FLYWHEEL_RPM;
     public static double SPINUP_WAIT_SEC = 6.0;   // flywheel on, gate already open, intake off
-    public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
+    public static double SHOOT_WAIT_SEC = 4.0;    // intake on, gate open: shooting
+    public static double SHOOT_INTAKE_POWER = 0.5; // intake power for the shot (stays on at this power until the end)
     public static double MOVE_RIGHT_IN = 20.0;    // first move: right
     public static double TURRET_LEFT_DEG = 27.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home. If it turns the wrong way, make it negative
     public static double MOVE_LEFT_IN = 20.0;     // after the shot: move left
@@ -48,7 +49,7 @@ public class Auto2Corner extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Flywheel speed is fixed (FLYWHEEL_RPM = 3000), not read from the battery.
+        // Flywheel speed is fixed (FLYWHEEL_RPM = 2500), not read from the battery.
         flywheelTargetRPM = FLYWHEEL_RPM;
         // Drive (Road Runner + Pinpoint)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
@@ -160,7 +161,7 @@ public class Auto2Corner extends LinearOpMode {
         holdFlywheel(flywheelRPM, SPINUP_WAIT_SEC, "Spinning up");
 
         // Intake on, then wait (gate is already open, so this is the shooting time).
-        intake.setPower(StrikersConfig.INTAKE_POWER);
+        intake.setPower(SHOOT_INTAKE_POWER);
         holdFlywheel(flywheelRPM, SHOOT_WAIT_SEC, "Shooting (gate already open)");
 
         // Gate closed.

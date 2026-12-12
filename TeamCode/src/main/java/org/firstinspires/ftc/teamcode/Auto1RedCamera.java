@@ -18,14 +18,14 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open, battery speed) -> wait 5 -> intake on at 0.5, wait 1 -> gate closed -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open, battery speed) -> wait 4 -> intake on at 0.7, wait 3 -> gate closed -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 94 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 22 -> gate open, wait 0.5
  *   -> forward 6 -> wait 2 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
- * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake always runs at 0.5.
+ * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake always runs at 0.7.
  */
 @Config
 @Autonomous(name = "1RedCamera", group = "Auto")
@@ -39,9 +39,9 @@ public class Auto1RedCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 5.0;
-    public static double SHOOT_WAIT_SEC = 1.0;
-    public static double AUTO_INTAKE_POWER = 0.5;     // intake power whenever the intake is on in this auto
+    public static double SPINUP_WAIT_SEC = 4.0;
+    public static double SHOOT_WAIT_SEC = 3.0;
+    public static double AUTO_INTAKE_POWER = 0.7;     // intake power whenever the intake is on in this auto
     public static double OPEN_TURRET_RIGHT_DEG = 35.0; // turret MOTOR turns this far RIGHT after the intake stops, so the camera sees the tags; turns back (left) after the search
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
@@ -161,7 +161,7 @@ public class Auto1RedCamera extends LinearOpMode {
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on (battery speed), gate already open
         holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
-        intake.setPower(AUTO_INTAKE_POWER);                                   // 3. intake on (0.5)
+        intake.setPower(AUTO_INTAKE_POWER);                                   // 3. intake on (0.7)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
         gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
         moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5. back
@@ -184,7 +184,7 @@ public class Auto1RedCamera extends LinearOpMode {
         ElapsedTime tagTimer = new ElapsedTime();
         searchingTag = true;
         shiftSideways(drive, OPEN_SHIFT_LEFT_IN);
-        if (opModeIsActive()) intake.setPower(AUTO_INTAKE_POWER); // start intake (0.5)
+        if (opModeIsActive()) intake.setPower(AUTO_INTAKE_POWER); // start intake (0.7)
 
         // ---------- Keep looking for a RED AprilTag if it was not seen during the move ----------
         // The total search window is TAG_TIMEOUT_SEC from the start of the shift left, so no extra wait if the move took longer.
