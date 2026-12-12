@@ -18,14 +18,14 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open, 400 RPM below the battery value) -> wait 2 -> intake on, wait 1 -> gate closed -> flywheel back to the battery value -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open, battery speed) -> wait 5 -> intake on at 0.5, wait 1 -> gate closed -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
- * Found:     turret 35 deg back left -> shift left 14 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
+ * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 94 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 22 -> gate open, wait 0.5
  *   -> forward 6 -> wait 2 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
- * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); it is 400 lower from the start until the gate closes after the first shot.
+ * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake always runs at 0.5.
  */
 @Config
 @Autonomous(name = "1RedCamera", group = "Auto")
@@ -39,9 +39,9 @@ public class Auto1RedCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 2.0;
+    public static double SPINUP_WAIT_SEC = 5.0;
     public static double SHOOT_WAIT_SEC = 1.0;
-    public static double FIRST_SHOT_RPM_REDUCTION = 400.0; // flywheel RPM lowered by this much from the start until the gate closes after the first shot; normal (battery) speed after that
+    public static double AUTO_INTAKE_POWER = 0.5;     // intake power whenever the intake is on in this auto
     public static double OPEN_TURRET_RIGHT_DEG = 35.0; // turret MOTOR turns this far RIGHT after the intake stops, so the camera sees the tags; turns back (left) after the search
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
@@ -51,7 +51,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double OPEN_SHIFT_LEFT_IN = 20.0;
 
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
-    public static double F_SHIFT_LEFT_0_IN = 14.0;    // tag found: shift left before the gate opens
+    public static double F_SHIFT_LEFT_0_IN = 28.0;    // tag found: shift left before the gate opens
     public static double F_GATE_WAIT_SEC = 1.0;
     public static double F_SHIFT_RIGHT_1_IN = 34.0;
     public static double F_BACK_1_IN = 34.0;
@@ -159,12 +159,11 @@ public class Auto1RedCamera extends LinearOpMode {
         double rpm = flywheelTargetRPM;
 
         // ---------- Opening (both outcomes) ----------
-        double firstShotRPM = rpm - FIRST_SHOT_RPM_REDUCTION;                 // spin-up, the shot and the gate close all run 400 RPM below normal
-        updateFlywheel(firstShotRPM);                                         // 1. flywheel on, gate already open
-        holdFlywheel(firstShotRPM, SPINUP_WAIT_SEC, "Spinning up (reduced)"); // 2. wait for spin-up
-        intake.setPower(StrikersConfig.INTAKE_POWER);                         // 3. intake on
-        holdFlywheel(firstShotRPM, SHOOT_WAIT_SEC, "Shooting (reduced)");     //    wait while shooting
-        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed; from here the flywheel is back to normal (battery) speed
+        updateFlywheel(rpm);                                                  // 1. flywheel on (battery speed), gate already open
+        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
+        intake.setPower(AUTO_INTAKE_POWER);                                   // 3. intake on (0.5)
+        holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
+        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
         moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5. back
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
         liftDown(intakeLiftRight);                                            // 7. right lift DOWN
@@ -185,7 +184,7 @@ public class Auto1RedCamera extends LinearOpMode {
         ElapsedTime tagTimer = new ElapsedTime();
         searchingTag = true;
         shiftSideways(drive, OPEN_SHIFT_LEFT_IN);
-        if (opModeIsActive()) intake.setPower(StrikersConfig.INTAKE_POWER); // start intake
+        if (opModeIsActive()) intake.setPower(AUTO_INTAKE_POWER); // start intake (0.5)
 
         // ---------- Keep looking for a RED AprilTag if it was not seen during the move ----------
         // The total search window is TAG_TIMEOUT_SEC from the start of the shift left, so no extra wait if the move took longer.
@@ -208,7 +207,7 @@ public class Auto1RedCamera extends LinearOpMode {
         if (tagFound) {
             // ---------- Tag FOUND ----------
             if (turret != null) manualTurretAngle = originalTurretAngle;  // turret MOTOR turns 35 deg back LEFT (to its original angle)
-            shiftSideways(drive, F_SHIFT_LEFT_0_IN);                       // shift left 14 (the turret travels during this move)
+            shiftSideways(drive, F_SHIFT_LEFT_0_IN);                       // shift left 28 (the turret travels during this move)
             gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, F_GATE_WAIT_SEC, "Tag found: gate open");
             shiftSideways(drive, -F_SHIFT_RIGHT_1_IN);
