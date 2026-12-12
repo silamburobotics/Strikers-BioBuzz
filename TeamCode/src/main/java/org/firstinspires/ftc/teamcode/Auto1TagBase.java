@@ -25,7 +25,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
     public static double AUTO_PERIOD_SEC = 30.0;
     public static double MIN_REMAINING_TIME_FOR_TAG_ROUTE_SEC = 10.0;
-    public static double TAG_TIMEOUT_SEC = 21.0;
+    public static double TAG_TIMEOUT_SEC = 15.0;
     public static double SPINUP_WAIT_SEC = 2.3;       // now the LONGEST spin-up wait: it ends early when the flywheel is at speed
 
     // ---- Shooting-consistency control copied from the Warriors repo (Auto1Red). true = use it; false = the normal AutoFlywheel control ----
@@ -38,8 +38,9 @@ public abstract class Auto1TagBase extends LinearOpMode {
     public static double READY_TOLERANCE_RPM = 25.0;  // wait-until-at-speed: measured RPM must be within +/- this of target...
     public static double READY_HOLD_MS = 200.0;       // ...continuously for this long
     public static double READY_TIMEOUT_SEC = 1.5;     // longest wait before the second shot (never get stuck)
-    public static double SHOOT_WAIT_SEC = 1.2;
-    public static double OPEN_BACK_IN = 10.0;
+    public static double SHOOT_WAIT_SEC = 1.5;
+    public static double INITIAL_BACK_IN = 1.0;       // move back this far after the flywheel is at speed, before the shot
+    public static double OPEN_BACK_IN = 9.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
     public static double OPEN_FORWARD_IN = 8.0;
     public static double OPEN_WAIT_SEC = 1.0;
@@ -58,6 +59,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
     private DcMotorEx intake;
+    public static double FLYWHEEL_RPM = 2350.0;       // fixed flywheel speed for this auto only (not from the battery)
     private double flywheelTargetRPM;
     private double smoothedTargetRPM;
     private VoltageSensor battery;                       // Warriors-style control: battery compensation
@@ -73,7 +75,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
     @Override
     public void runOpMode() {
         StrikersConfig.applyTelemetrySettings(telemetry);
-        flywheelTargetRPM = StrikersConfig.getBatteryAdjustedRPM(hardwareMap);
+        flywheelTargetRPM = FLYWHEEL_RPM; // fixed speed for this auto (not from the battery)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
 
         intake = hardwareMap.get(DcMotorEx.class, StrikersConfig.INTAKE_NAME);
@@ -118,7 +120,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
         vision = new LimelightShooterSubsystem(hardwareMap);
         telemetry.addData("Status", "Ready - %s Start 1 tag auto", isRedAlliance() ? "RED" : "BLUE");
-        telemetry.addData("Flywheel RPM (battery)", "%.0f", flywheelTargetRPM);
+        telemetry.addData("Flywheel RPM (fixed)", "%.0f", flywheelTargetRPM);
         telemetry.addData("Tag search", "Alliance AprilTags only");
         telemetry.update();
 
@@ -134,6 +136,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
         // Keep the 1Red/1Blue opening sequence unchanged.
         updateFlywheel(rpm);
         waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);
+        moveAlongHeading(drive, -INITIAL_BACK_IN);   // move 1 in back (before the shot)
         intake.setPower(StrikersConfig.INTAKE_POWER);
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");
         gate.setPosition(StrikersConfig.CLOSED_POSITION);

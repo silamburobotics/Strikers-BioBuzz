@@ -19,20 +19,21 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open) -> wait until at speed (max 1) -> intake on at full power, wait 1 -> gate closed -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open) -> wait until at speed (max 1) -> back 1 -> intake on at full power, wait 1 -> gate closed -> back 9 -> shift right 50
  *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> turret 35 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
- * Found:     gate open, wait 1 -> gate closed -> back 30 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 30 -> gate open, wait 1 -> gate closed
+ * Found:     gate open, wait 1 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
+ *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 34 -> gate open, wait 1 -> gate closed
  *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
- * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
+ * Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery).
  */
 @Config
 @Autonomous(name = "1RedThreeTipCamera", group = "Auto")
 public class Auto1RedThreeTipCamera extends LinearOpMode {
 
-    private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
+    public static double FLYWHEEL_RPM = 2350.0;       // fixed flywheel speed for this auto only (not from the battery)
+    private double flywheelTargetRPM = FLYWHEEL_RPM;
 
     public static double TAG_TIMEOUT_SEC = 12.0;       // look for a red AprilTag for up to this long
     public static boolean AIM_AT_MIDPOINT = true;     // aim between the LEFT and RIGHT red tag sets (false = aim at the single closest tag)
@@ -54,7 +55,8 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public static double READY_TIMEOUT_SEC = 1.5;     // longest wait before the later shots (never get stuck)
     public static double SHOOT_WAIT_SEC = 1.0;
     public static double SHOOT_INTAKE_POWER = 1.0;    // intake power for the first shot only; full power again after the gate closes
-    public static double OPEN_BACK_IN = 10.0;
+    public static double INITIAL_BACK_IN = 1.0;       // move back this far after the flywheel is at speed, before the shot
+    public static double OPEN_BACK_IN = 9.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
     public static double OPEN_FORWARD_IN = 7.0;
     public static double OPEN_WAIT_SEC = 1.0;
@@ -64,13 +66,13 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
     public static double F_TURRET_RIGHT_DEG = 35.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
-    public static double F_BACK_1_IN = 30.0;
+    public static double F_BACK_1_IN = 34.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
     public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 1.0;
     public static double F_BACK_2_IN = 12.0;
     public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
-    public static double F_FORWARD_3_IN = 30.0;
+    public static double F_FORWARD_3_IN = 34.0;
     public static double F_GATE_2_WAIT_SEC = 1.0;
     public static double F_BACK_3_IN = 75.0;
     public static double F_SHIFT_RIGHT_4_IN = 18.0;
@@ -105,7 +107,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public void runOpMode() {
         StrikersConfig.applyTelemetrySettings(telemetry);
         // Flywheel speed from battery voltage (read once at init; 2860 if unreadable)
-        flywheelTargetRPM = StrikersConfig.getBatteryAdjustedRPM(hardwareMap);
+        flywheelTargetRPM = FLYWHEEL_RPM; // fixed speed for this auto (not from the battery)
 
         // Drive (Road Runner + Pinpoint)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
@@ -171,7 +173,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
         vision = new LimelightShooterSubsystem(hardwareMap);
 
         telemetry.addData("Status", "Ready - RED Start 1 shoot garden shoot flower shoot park");
-        telemetry.addData("Flywheel RPM (battery)", "%.0f", flywheelTargetRPM);
+        telemetry.addData("Flywheel RPM (fixed)", "%.0f", flywheelTargetRPM);
         telemetry.update();
 
         waitForStart();
@@ -184,7 +186,8 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
 
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
-        waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);                    // 3. wait for spin-up
+        waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);      // 2. wait until the flywheel is at speed (at most SPINUP_WAIT_SEC)
+        moveAlongHeading(drive, -INITIAL_BACK_IN);                            // 3. move 1 in back
         intakeShotMode = true;                                                //    first shot: intake at SHOOT_INTAKE_POWER (0.5)
         setIntake(true);                                                      // 4. intake on
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
@@ -192,7 +195,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
         gateIsOpen = false;
         intakeShotMode = false;                                               //    intake back to full power
         applyIntake();
-        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5b. back 10 (after the gate is closed)
+        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 6. back 9 (after the gate is closed)
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
         liftDown(intakeLiftRight);                                            // 7. right lift DOWN
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
@@ -248,7 +251,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
             moveAlongHeading(drive, -F_BACK_2_IN);
             liftUp(intakeLiftRight);
             turnDegrees(drive, F_TURN_2_DEG);                  // turn anticlockwise 90
-            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 30
+            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 34
             waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             if (opModeIsActive()) { gate.setPosition(StrikersConfig.OPEN_POSITION); gateIsOpen = true; }
             holdFlywheel(rpm, F_GATE_2_WAIT_SEC, "Gate open (shot)");
