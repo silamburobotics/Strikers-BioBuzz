@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
@@ -27,6 +28,20 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
         FORWARD,
         REVERSE
     }
+
+    // Shooting-consistency flywheel control copied from the Warriors repo. true = use it; false = the motor controller's velocity control (old)
+    public static boolean USE_WARRIORS_FLYWHEEL = true;
+    public static double W_KV = 0.00025;                 // power per RPM at 12 V (the "base" power)
+    public static double W_KS = 0.0;                     // small constant power to overcome friction
+    public static double W_KP = 0.001;                   // extra power per RPM of error (100 RPM low -> +0.10 power)
+    public static double W_KI = 0.0005;                  // removes the last bit of steady error
+    public static double I_ZONE_RPM = 150.0;             // only build up KI when within this many RPM of target
+    public static double READY_TOLERANCE_RPM = 25.0;     // telemetry shows READY when within +/- this of target
+
+    private VoltageSensor battery;
+    private double flywheelIntegral = 0.0, batteryVolts = 12.0, flywheelPower = 0.0;
+    private final ElapsedTime flywheelLoopTimer = new ElapsedTime();
+    private final ElapsedTime batteryTimer = new ElapsedTime();
 
     // State variables
     private boolean isIntakeLiftUp = true;               // Default UP position
@@ -116,8 +131,16 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
         DcMotorEx shooter1 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_1_NAME);
         DcMotorEx shooter2 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_2_NAME);
 
-        shooter1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        // Warriors control sets the power itself (M1's encoder still counts for RPM); the old control uses the motor controller's velocity mode
+        shooter1.setMode(USE_WARRIORS_FLYWHEEL ? DcMotor.RunMode.RUN_WITHOUT_ENCODER : DcMotor.RunMode.RUN_USING_ENCODER);
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        try {
+            battery = hardwareMap.voltageSensor.iterator().next();
+            double v = battery.getVoltage();
+            if (v > 6.0) batteryVolts = v;
+        } catch (Exception e) {
+            battery = null; // no battery compensation (treated as 12 V)
+        }
 
         shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -151,6 +174,7 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
         boolean lastIntakeBState = false;
         boolean lastShifterAState = false;
         double lastIntakePower = Double.NaN;
+        flywheelLoopTimer.reset();
         double lastTuneDistance = 0.0, lastTuneTx = 0.0; // last real tag values, for the Dashboard graphs
         int lastTuneTagId = -1;
         ElapsedTime loopTimer = new ElapsedTime();
@@ -288,18 +312,47 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             double maxRPMChangePerLoop = 60.0;
             smoothedTargetRPM += Range.clip(desiredRPM - smoothedTargetRPM, -maxRPMChangePerLoop, maxRPMChangePerLoop);
 
-            // Master-Slave Synchronized Flywheel Control (M1 closed-loop, M2 follows M1 power)
-            if (smoothedTargetRPM > 50.0) {
-                double targetTPS = (smoothedTargetRPM / 60.0) * StrikersConfig.TICKS_PER_REV;
-                shooter1.setVelocity(targetTPS);
-                shooter2.setPower(shooter1.getPower());
-            } else {
-                shooter1.setPower(0.0);
-                shooter2.setPower(0.0);
-            }
-
             double actualTPS1 = shooter1.getVelocity();
             double actualRPM1 = Math.abs((actualTPS1 * 60.0) / StrikersConfig.TICKS_PER_REV);
+
+            if (USE_WARRIORS_FLYWHEEL) {
+                // Warriors control: ONE power, sent to BOTH motors, battery-compensated:
+                //     power = (KS + KV * rpm) * 12 V / battery + KP * error + KI * integral(error)
+                double dt = Math.min(flywheelLoopTimer.seconds(), 0.1);
+                flywheelLoopTimer.reset();
+                if (battery != null && batteryTimer.milliseconds() > 250) {   // battery read is slow: only 4x per second
+                    try {
+                        double v = battery.getVoltage();
+                        if (v > 6.0) batteryVolts = v;
+                    } catch (Exception ignored) {
+                    }
+                    batteryTimer.reset();
+                }
+                if (smoothedTargetRPM > 50.0) {
+                    double error = smoothedTargetRPM - actualRPM1;
+                    if (Math.abs(error) < I_ZONE_RPM) flywheelIntegral += error * dt;
+                    if (W_KI > 0) flywheelIntegral = Range.clip(flywheelIntegral, -0.2 / W_KI, 0.2 / W_KI); // KI part limited to +/-0.2 power
+                    double feedforward = (W_KS + W_KV * smoothedTargetRPM) * 12.0 / batteryVolts;
+                    flywheelPower = Range.clip(feedforward + W_KP * error + W_KI * flywheelIntegral, 0.0, 1.0);
+                } else {
+                    flywheelIntegral = 0.0;
+                    flywheelPower = 0.0;
+                }
+                shooter1.setPower(flywheelPower);
+                shooter2.setPower(flywheelPower);
+            } else {
+                // Master-Slave Synchronized Flywheel Control (M1 closed-loop, M2 follows M1 power)
+                if (smoothedTargetRPM > 50.0) {
+                    double targetTPS = (smoothedTargetRPM / 60.0) * StrikersConfig.TICKS_PER_REV;
+                    shooter1.setVelocity(targetTPS);
+                    shooter2.setPower(shooter1.getPower());
+                } else {
+                    shooter1.setPower(0.0);
+                    shooter2.setPower(0.0);
+                }
+            }
+            boolean shooterReady = smoothedTargetRPM >= currentTargetRPM
+                    && Math.abs(currentTargetRPM - actualRPM1) <= READY_TOLERANCE_RPM;
 
             // ==========================================
             // TELEMETRY
@@ -328,8 +381,9 @@ public class BioBuzzCentricBlueStrikers extends LinearOpMode {
             telemetry.addData("Turret Angle", "Target: %.1f° | Current: %.1f° (%d ticks)",
                     targetTurretAngle, currentTurretAngle, turret.getCurrentPosition());
             telemetry.addData("Shooter Flywheel (always ON)", "Target: %.0f RPM", currentTargetRPM);
-            telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2 (Slave): Synced (%.0f%% Pwr)",
-                    actualRPM1, shooter2.getPower() * 100.0);
+            telemetry.addData("Shooter Motors Measured", "M1 (Master): %.1f RPM | M2: %.0f%% Pwr | battery %.2f V",
+                    actualRPM1, shooter2.getPower() * 100.0, batteryVolts);
+            telemetry.addData("SHOOTER", shooterReady ? ">>> READY - at speed <<<" : "not ready (spinning up / recovering)");
 
             // --- Tuning values (plain numbers so FTC Dashboard can graph them) ---
             boolean tagSeen = visionSubsystem.isTargetVisible();
