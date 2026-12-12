@@ -12,20 +12,21 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open, battery speed) -> back 10 -> wait 3 -> intake on at 0.6, wait 3 -> gate closed -> intake back to full power -> shift right 50
+ * Opening: flywheel on (gate open, battery speed) -> back 10 -> wait until at speed (max 1) -> intake on at full power, wait 1 -> gate closed -> intake back to full power -> shift right 50
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
+ *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 94 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 22 -> gate open, wait 0.5
- *   -> forward 6 -> wait 2 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
+ *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
- * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake runs at 0.6 only for the first shot, then at full power.
+ * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake runs at full power.
  */
 @Config
 @Autonomous(name = "1RedCamera", group = "Auto")
@@ -39,9 +40,20 @@ public class Auto1RedCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 3.0;   // wait after the move back, flywheel running
-    public static double SHOOT_WAIT_SEC = 3.0;
-    public static double SHOOT_INTAKE_POWER = 0.6;    // intake power for the first shot only; full power (StrikersConfig.INTAKE_POWER) after the gate closes
+    public static double SPINUP_WAIT_SEC = 1.0;   // wait after the move back, flywheel running (now the LONGEST wait: it ends early when the flywheel is at speed)
+
+    // ---- TEST: shooting-consistency control copied from the Warriors repo (Auto1Red). true = use it; false = the normal AutoFlywheel control ----
+    public static boolean USE_WARRIORS_FLYWHEEL = true;
+    public static double W_KV = 0.00025;              // power per RPM at 12 V (the "base" power)
+    public static double W_KS = 0.0;                  // small constant power to overcome friction
+    public static double W_KP = 0.001;                // extra power per RPM of error (100 RPM low -> +0.10 power)
+    public static double W_KI = 0.0005;               // removes the last bit of steady error
+    public static double I_ZONE_RPM = 150.0;          // only build up KI when within this many RPM of target
+    public static double READY_TOLERANCE_RPM = 25.0;  // wait-until-at-speed: measured RPM must be within +/- this of target...
+    public static double READY_HOLD_MS = 200.0;       // ...continuously for this long
+    public static double READY_TIMEOUT_SEC = 1.0;     // longest wait before the second shot (never get stuck)
+    public static double SHOOT_WAIT_SEC = 1.0;
+    public static double SHOOT_INTAKE_POWER = 1.0;    // intake power for the first shot only; full power (StrikersConfig.INTAKE_POWER) after the gate closes
     public static double OPEN_TURRET_RIGHT_DEG = 35.0; // turret MOTOR turns this far RIGHT after the intake stops, so the camera sees the tags; turns back (left) after the search
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
@@ -58,7 +70,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double F_BACK_1_IN = 34.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
     public static double F_FORWARD_1_IN = 12.0;
-    public static double F_WAIT_1_SEC = 2.0;
+    public static double F_WAIT_1_SEC = 1.0;
     public static double F_BACK_2_IN = 12.0;
     public static double F_SHIFT_RIGHT_2_IN = 50.0;
     public static double F_FORWARD_2_IN = 16.0;
@@ -70,7 +82,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double N_FORWARD_1_IN = 22.0;
     public static double N_GATE_WAIT_SEC = 0.5;
     public static double N_FORWARD_2_IN = 6.0;
-    public static double N_WAIT_SEC = 2.0;
+    public static double N_WAIT_SEC = 1.0;
     public static double N_BACK_2_IN = 20.0;
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
     public static double N_BACK_3_IN = 30.0;
@@ -80,6 +92,10 @@ public class Auto1RedCamera extends LinearOpMode {
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
     private double smoothedTargetRPM = 0.0;
+    private VoltageSensor battery;                       // Warriors-style control: battery compensation
+    private double wIntegral = 0.0, wVolts = 12.0;
+    private final ElapsedTime wLoopTimer = new ElapsedTime();
+    private final ElapsedTime wVoltTimer = new ElapsedTime();
     private boolean tagFound = false;                    // latched true as soon as a red tag is seen (only during the search window)
     private boolean searchingTag = false;                // true while the tag search window is open
     private LimelightShooterSubsystem vision;
@@ -125,6 +141,16 @@ public class Auto1RedCamera extends LinearOpMode {
         shooter2 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_2_NAME);
         AutoFlywheel.setup(shooter1, shooter2); // shooter 1 velocity control (like teleop); shooter 2 copies its power
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        if (USE_WARRIORS_FLYWHEEL) {
+            shooter1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER); // Warriors control sets the power itself; the encoder still counts for RPM
+            try {
+                battery = hardwareMap.voltageSensor.iterator().next();
+                double v = battery.getVoltage();
+                if (v > 6.0) wVolts = v;
+            } catch (Exception e) {
+                battery = null; // no battery compensation (treated as 12 V)
+            }
+        }
         shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -162,7 +188,7 @@ public class Auto1RedCamera extends LinearOpMode {
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on (battery speed), gate already open
         moveAlongHeading(drive, -OPEN_BACK_IN);                               // 2. back 10 (the flywheel spins up while the robot moves)
-        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 3. wait for spin-up
+        waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);                    // 3. wait for spin-up
         intake.setPower(SHOOT_INTAKE_POWER);                                  // 4. intake on (0.6)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
         gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
@@ -211,6 +237,7 @@ public class Auto1RedCamera extends LinearOpMode {
             // ---------- Tag FOUND ----------
             if (turret != null) manualTurretAngle = originalTurretAngle;  // turret MOTOR turns 35 deg back LEFT (to its original angle)
             shiftSideways(drive, F_SHIFT_LEFT_0_IN);                       // shift left 28 (the turret travels during this move)
+            waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, F_GATE_WAIT_SEC, "Tag found: gate open");
             shiftSideways(drive, -F_SHIFT_RIGHT_1_IN);
@@ -237,6 +264,7 @@ public class Auto1RedCamera extends LinearOpMode {
             manualTurret = true; // turret MOTOR moves to the fixed angle from 0 (no hand turning); auto-aim is off for the rest of the auto
             liftDown(intakeLiftRight);
             moveAlongHeading(drive, N_FORWARD_1_IN);
+            waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, N_GATE_WAIT_SEC, "Gate open (second shot)");
             moveAlongHeading(drive, N_FORWARD_2_IN);
@@ -313,6 +341,33 @@ public class Auto1RedCamera extends LinearOpMode {
         }
     }
 
+    /**
+     * Waits until the flywheel is really at speed (measured RPM within READY_TOLERANCE_RPM of the target for READY_HOLD_MS),
+     * or until timeoutSec passes (so the auto never gets stuck). Same idea as the Warriors Auto1Red.
+     * If USE_WARRIORS_FLYWHEEL is false: waits the full timeout when holdFullTimeIfDisabled is true, otherwise does not wait.
+     */
+    private void waitForFlywheelReady(double targetRPM, double timeoutSec, String label, boolean holdFullTimeIfDisabled) {
+        if (!USE_WARRIORS_FLYWHEEL) {
+            if (holdFullTimeIfDisabled) holdFlywheel(targetRPM, timeoutSec, label);
+            return;
+        }
+        ElapsedTime timer = new ElapsedTime();
+        ElapsedTime inBand = new ElapsedTime();
+        boolean wasInBand = false;
+        while (opModeIsActive() && timer.seconds() < timeoutSec) {
+            double rpm1 = updateFlywheel(targetRPM);
+            boolean isInBand = smoothedTargetRPM >= targetRPM && Math.abs(targetRPM - rpm1) <= READY_TOLERANCE_RPM;
+            if (isInBand && !wasInBand) inBand.reset();
+            wasInBand = isInBand;
+            if (isInBand && inBand.milliseconds() >= READY_HOLD_MS) break;
+            telemetry.addData("Step", label);
+            telemetry.addData("Time", "%.1f / %.1f s (max)", timer.seconds(), timeoutSec);
+            telemetry.addData("Flywheel RPM", "target %.0f | measured %.0f", targetRPM, rpm1);
+            telemetry.update();
+            sleep(20);
+        }
+    }
+
     /** Runs the flywheel at targetRPM for the given time, using the same control as teleop. */
     private void holdFlywheel(double targetRPM, double seconds, String label) {
         ElapsedTime timer = new ElapsedTime();
@@ -376,7 +431,37 @@ public class Auto1RedCamera extends LinearOpMode {
         smoothedTargetRPM += Range.clip(targetRPM - smoothedTargetRPM,
                 -maxRPMChangePerLoop, maxRPMChangePerLoop);
 
-        // Same method as teleop (velocity control); see AutoFlywheel
-        return AutoFlywheel.update(shooter1, shooter2, smoothedTargetRPM);
+        if (!USE_WARRIORS_FLYWHEEL) {
+            // Normal control; see AutoFlywheel
+            return AutoFlywheel.update(shooter1, shooter2, smoothedTargetRPM);
+        }
+
+        // Warriors control (copied from the Warriors Auto1Red): ONE power, sent to BOTH motors, battery-compensated:
+        //     power = (KS + KV * rpm) * 12 V / battery + KP * error + KI * integral(error)
+        double rpm = Math.abs((shooter1.getVelocity() * 60.0) / StrikersConfig.TICKS_PER_REV);
+        double dt = Math.min(wLoopTimer.seconds(), 0.1);
+        wLoopTimer.reset();
+        if (battery != null && wVoltTimer.milliseconds() > 250) {   // battery read is slow: only 4x per second
+            try {
+                double v = battery.getVoltage();
+                if (v > 6.0) wVolts = v;
+            } catch (Exception ignored) {
+            }
+            wVoltTimer.reset();
+        }
+        double power;
+        if (smoothedTargetRPM > 50.0) {
+            double error = smoothedTargetRPM - rpm;
+            if (Math.abs(error) < I_ZONE_RPM) wIntegral += error * dt;
+            if (W_KI > 0) wIntegral = Range.clip(wIntegral, -0.2 / W_KI, 0.2 / W_KI);   // KI part limited to +/-0.2 power
+            double feedforward = (W_KS + W_KV * smoothedTargetRPM) * 12.0 / wVolts;
+            power = Range.clip(feedforward + W_KP * error + W_KI * wIntegral, 0.0, 1.0);
+        } else {
+            wIntegral = 0.0;
+            power = 0.0;
+        }
+        shooter1.setPower(power);
+        shooter2.setPower(power);
+        return rpm;
     }
 }
