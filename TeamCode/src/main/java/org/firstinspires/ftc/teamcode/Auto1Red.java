@@ -18,9 +18,9 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, then run the path. NO camera and NO AprilTag check (use when the camera is not working).
  *
- * Opening: flywheel on (gate open) -> wait 2.5 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
- *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> shift left 48 -> start intake.
- * Then: gate open, wait 1 -> shift right 34 -> gate closed -> back 32 -> turn cw 90 -> lift DOWN -> forward 12
+ * Opening: flywheel on (gate open) -> wait 5 -> intake on at 0.5, wait 4 -> gate closed -> back 10 -> shift right 50
+ *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> shift left 48 -> start intake.
+ * Then: gate open, wait 4 -> shift right 34 -> gate closed -> back 32 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 48 -> forward 18.
  * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
  */
@@ -32,16 +32,17 @@ public class Auto1Red extends LinearOpMode {
 
 
     // Opening
-    public static double SPINUP_WAIT_SEC = 2.5;
-    public static double SHOOT_WAIT_SEC = 1.0;
+    public static double SPINUP_WAIT_SEC = 5.0;
+    public static double SHOOT_WAIT_SEC = 4.0;
+    public static double SHOOT_INTAKE_POWER = 0.5;   // intake power for the first shot (the intake keeps this power until it is stopped)
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
-    public static double OPEN_FORWARD_IN = 8.0;
+    public static double OPEN_FORWARD_IN = 7.0;
     public static double OPEN_WAIT_SEC = 1.0;
     public static double OPEN_SHIFT_LEFT_IN = 48.0;
 
     // Path (turn sign: + = anticlockwise, - = clockwise)
-    public static double F_GATE_WAIT_SEC = 1.0;
+    public static double F_GATE_WAIT_SEC = 4.0;
     public static double F_SHIFT_RIGHT_1_IN = 34.0;
     public static double F_BACK_1_IN = 32.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
@@ -109,7 +110,7 @@ public class Auto1Red extends LinearOpMode {
         // ---------- Opening ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
         holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
-        intake.setPower(StrikersConfig.INTAKE_POWER);                         // 3. intake on
+        intake.setPower(SHOOT_INTAKE_POWER);                                  // 3. intake on (0.5)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
         gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
         moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5. back
