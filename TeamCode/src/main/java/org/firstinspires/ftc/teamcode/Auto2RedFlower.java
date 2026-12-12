@@ -21,7 +21,7 @@ import com.qualcomm.robotcore.util.Range;
  *
  * Flywheel on from the first step (gate already open) while looking for a RED AprilTag (up to 10 s)
  *   -> intake on at 0.5 power (stays 0.5 to the end), wait 4 s (shooting; the gate stays OPEN) -> turret 12 deg left -> back 14 -> left 12 -> lift DOWN
- *   -> flywheel -25 RPM -> forward 12 -> wait 3 s -> back 4 -> forward 4 -> wait 2 s -> back 8 -> lift UP -> gate closed -> turret starts back to its start angle -> left 35 -> wait until the turret is back -> stop everything.
+ *   -> flywheel -25 RPM -> forward 12 -> wait 4 s -> back 4 -> forward 4 -> wait 2 s -> back 8 -> lift UP -> gate closed -> turret starts back to its start angle -> left 35 -> wait until the turret is back -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
@@ -35,7 +35,7 @@ public class Auto2RedFlower extends LinearOpMode {
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back
     public static double SECOND_MOVE_IN = 12.0;   // forward move after the shift left
-    public static double WAIT_BEFORE_BACK_SEC = 3.0;  // wait after the forward move, before moving back
+    public static double WAIT_BEFORE_BACK_SEC = 4.0;  // wait after the forward move, before moving back
     public static double BACK_IN = 4.0;           // move back after the wait
     public static double FORWARD_2_IN = 4.0;      // forward move after the second back
     public static double WAIT_2_SEC = 2.0;        // wait after that forward move
@@ -161,7 +161,7 @@ public class Auto2RedFlower extends LinearOpMode {
         flywheelRPM = flywheelTargetRPM;
 
         moveAlongHeading(drive, SECOND_MOVE_IN);   // move forward 12
-        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");   // wait 3 s
+        holdFlywheel(flywheelRPM, WAIT_BEFORE_BACK_SEC, "Waiting");   // wait 4 s
         moveAlongHeading(drive, -BACK_IN);         // move back 4
 
         moveAlongHeading(drive, FORWARD_2_IN);     // move forward 4
