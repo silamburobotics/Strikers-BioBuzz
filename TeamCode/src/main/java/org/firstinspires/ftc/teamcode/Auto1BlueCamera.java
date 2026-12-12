@@ -23,7 +23,7 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 6 -> wait 0.5 -> back 1 -> wait 0.5 -> lift UP -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 20 -> gate open, wait 1.5 -> forward 5 -> gate open, wait 1.5
+ * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 20 -> gate open, wait 1.5 -> forward 4 -> gate open, wait 1.5
  *   -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
  * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery); the intake runs at full power.
@@ -84,7 +84,7 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double N_SHIFT_LEFT_1_IN = 16.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
     public static double N_FORWARD_1_IN = 20.0;
-    public static double N_FORWARD_2_IN = 5.0;        // forward between the two second-shot gate-opens
+    public static double N_FORWARD_2_IN = 4.0;        // forward between the two second-shot gate-opens
     public static double N_GATE_WAIT_SEC = 1.5;
     public static double N_BACK_2_IN = 20.0;
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
@@ -274,7 +274,7 @@ public class Auto1BlueCamera extends LinearOpMode {
             moveAlongHeading(drive, N_FORWARD_1_IN);
             if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, N_GATE_WAIT_SEC, "Gate open (second shot)");
-            moveAlongHeading(drive, N_FORWARD_2_IN);                          // forward 5 (the gate stays open)
+            moveAlongHeading(drive, N_FORWARD_2_IN);                          // forward 4 (the gate stays open)
             if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, N_GATE_WAIT_SEC, "Gate open (second shot)");
             moveAlongHeading(drive, -N_BACK_2_IN);
