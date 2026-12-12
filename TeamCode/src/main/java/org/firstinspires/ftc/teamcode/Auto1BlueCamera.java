@@ -19,20 +19,21 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * BLUE alliance, Start 1: shoot, move, look for a BLUE AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open, battery speed) -> wait until at speed (max 1) -> intake on at full power, wait 1 -> back 10 -> gate closed -> shift right 50
+ * Opening: flywheel on (gate open, 2350 RPM) -> back 1 -> wait until at speed (max 1) -> intake on at full power, wait 1.5 -> back 9 -> gate closed -> shift right 50
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 94 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 22 -> gate open, wait 0.5
- *   -> forward 6 -> wait 2 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
+ * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 95 -> shift left 15 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 21 -> gate open, wait 1.5
+ *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
- * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake runs at full power.
+ * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery); the intake runs at full power.
  */
 @Config
 @Autonomous(name = "1BlueCamera", group = "Auto")
 public class Auto1BlueCamera extends LinearOpMode {
 
-    private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
+    public static double FLYWHEEL_RPM = 2350.0;       // fixed flywheel speed for this auto only (not from the battery)
+    private double flywheelTargetRPM = FLYWHEEL_RPM;
 
     public static double TAG_TIMEOUT_SEC = 2.0;       // look for a blue AprilTag for up to this long
     public static boolean AIM_AT_MIDPOINT = true;     // aim between the LEFT and RIGHT blue tag sets (false = aim at the single closest tag)
@@ -52,10 +53,11 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double READY_TOLERANCE_RPM = 25.0;  // wait-until-at-speed: measured RPM must be within +/- this of target...
     public static double READY_HOLD_MS = 200.0;       // ...continuously for this long
     public static double READY_TIMEOUT_SEC = 1.0;     // longest wait before the second shot (never get stuck)
-    public static double SHOOT_WAIT_SEC = 1.0;
+    public static double SHOOT_WAIT_SEC = 1.5;
     public static double SHOOT_INTAKE_POWER = 1.0;    // intake power for the first shot only; full power (StrikersConfig.INTAKE_POWER) after the gate closes
     public static double OPEN_TURRET_RIGHT_DEG = 35.0; // turret MOTOR turns this far RIGHT after the intake stops, so the camera sees the tags; turns back (left) after the search
-    public static double OPEN_BACK_IN = 10.0;
+    public static double INITIAL_BACK_IN = 1.0;       // first move: back this far while the flywheel starts
+    public static double OPEN_BACK_IN = 9.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
     public static boolean LIFT_DOWN_WITH_SHIFT = true; // true = the right lift goes DOWN at the START of the shift right (same time); false = after the shift
     public static double OPEN_FORWARD_IN = 7.0;
@@ -76,13 +78,13 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double F_FORWARD_2_IN = 16.0;
 
     // Tag NOT found
-    public static double N_BACK_IN = 94.0;
-    public static double N_SHIFT_LEFT_1_IN = 14.0;
+    public static double N_BACK_IN = 95.0;
+    public static double N_SHIFT_LEFT_1_IN = 15.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
-    public static double N_FORWARD_1_IN = 22.0;
-    public static double N_GATE_WAIT_SEC = 0.5;
+    public static double N_FORWARD_1_IN = 21.0;
+    public static double N_GATE_WAIT_SEC = 1.5;
     public static double N_FORWARD_2_IN = 6.0;
-    public static double N_WAIT_SEC = 2.0;
+    public static double N_WAIT_SEC = 1.0;
     public static double N_BACK_2_IN = 20.0;
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
     public static double N_BACK_3_IN = 30.0;
@@ -109,7 +111,7 @@ public class Auto1BlueCamera extends LinearOpMode {
     @Override
     public void runOpMode() {
         // Flywheel speed from battery voltage (read once at init; 2860 if unreadable)
-        flywheelTargetRPM = StrikersConfig.getBatteryAdjustedRPM(hardwareMap);
+        flywheelTargetRPM = FLYWHEEL_RPM; // fixed speed for this auto (not from the battery)
 
         // Drive (Road Runner + Pinpoint)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
@@ -174,7 +176,7 @@ public class Auto1BlueCamera extends LinearOpMode {
         vision = new LimelightShooterSubsystem(hardwareMap);
 
         telemetry.addData("Status", "Ready - BLUE Start 1 shoot garden shoot flower shoot park");
-        telemetry.addData("Flywheel RPM (battery)", "%.0f", flywheelTargetRPM);
+        telemetry.addData("Flywheel RPM (fixed)", "%.0f", flywheelTargetRPM);
         telemetry.update();
 
         waitForStart();
@@ -187,6 +189,7 @@ public class Auto1BlueCamera extends LinearOpMode {
 
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on (battery speed), gate already open
+        moveAlongHeading(drive, -INITIAL_BACK_IN);                            //    move 1 in back (the flywheel keeps spinning up)
         waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);      // 2. wait until the flywheel is at speed (at most SPINUP_WAIT_SEC)
         intake.setPower(SHOOT_INTAKE_POWER);                                  // 3. intake on (full power)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
