@@ -58,7 +58,7 @@ public class LimelightShooterSubsystem {
     public static double MAX_DISTANCE_IN = 144.0;
 
     public static double TURRET_AUTO_AIM_GAIN = 0.8;       // Fraction of the tag error corrected per loop (was 0.35). Lower if it oscillates
-    public static double TURRET_AIM_OFFSET_DEG = 0.0;      // Horizontal offset angle (in degrees) from AprilTag center to target basket
+    public static double TURRET_AIM_OFFSET_DEG = 5.0;      // Horizontal offset angle (in degrees) from AprilTag center to target basket
     public static double AIM_DEADBAND_DEG = 1.5;           // Deadband tolerance (1.5°) to prevent hunting/jitter
     public static double TURRET_MIN_ANGLE_DEG = -90.0;
     public static double TURRET_MAX_ANGLE_DEG = 90.0;
