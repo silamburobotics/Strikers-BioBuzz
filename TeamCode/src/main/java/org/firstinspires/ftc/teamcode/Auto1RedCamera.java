@@ -19,12 +19,12 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open, battery speed) -> back 10 -> wait until at speed (max 1) -> intake on at full power, wait 1 -> gate closed -> intake back to full power -> shift right 50
+ * Opening: flywheel on (gate open, battery speed) -> wait until at speed (max 1) -> intake on at full power, wait 1 -> back 10 -> gate closed -> shift right 50
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 94 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 22 -> gate open, wait 0.5
- *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
+ *   -> forward 6 -> wait 2 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
  * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake runs at full power.
  */
@@ -40,7 +40,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 1.0;   // wait after the move back, flywheel running (now the LONGEST wait: it ends early when the flywheel is at speed)
+    public static double SPINUP_WAIT_SEC = 1.0;   // wait for spin-up, flywheel running (now the LONGEST wait: it ends early when the flywheel is at speed)
 
     // ---- TEST: shooting-consistency control copied from the Warriors repo (Auto1Red). true = use it; false = the normal AutoFlywheel control ----
     public static boolean USE_WARRIORS_FLYWHEEL = true;
@@ -82,7 +82,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double N_FORWARD_1_IN = 22.0;
     public static double N_GATE_WAIT_SEC = 0.5;
     public static double N_FORWARD_2_IN = 6.0;
-    public static double N_WAIT_SEC = 1.0;
+    public static double N_WAIT_SEC = 2.0;
     public static double N_BACK_2_IN = 20.0;
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
     public static double N_BACK_3_IN = 30.0;
@@ -187,12 +187,12 @@ public class Auto1RedCamera extends LinearOpMode {
 
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on (battery speed), gate already open
-        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 2. back 10 (the flywheel spins up while the robot moves)
-        waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);                    // 3. wait for spin-up
-        intake.setPower(SHOOT_INTAKE_POWER);                                  // 4. intake on (0.6)
+        waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);      // 2. wait until the flywheel is at speed (at most SPINUP_WAIT_SEC)
+        intake.setPower(SHOOT_INTAKE_POWER);                                  // 3. intake on (full power)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
-        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
-        intake.setPower(StrikersConfig.INTAKE_POWER);                         //    intake back to full power
+        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 4. back 10 (gate still open, flywheel keeps running)
+        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 5. gate closed
+        intake.setPower(StrikersConfig.INTAKE_POWER);                         //    intake at full power
         if (LIFT_DOWN_WITH_SHIFT) liftDown(intakeLiftRight);                  // 7. right lift DOWN starts moving now, while the robot shifts right
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
         if (!LIFT_DOWN_WITH_SHIFT) liftDown(intakeLiftRight);                 // 7. (old order) right lift DOWN after the shift
