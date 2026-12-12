@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
  * Opening: flywheel on (gate open) -> back 10 -> wait 3 -> intake on at 0.5, wait 4 -> gate closed -> intake back to full power -> shift right 50
- *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> turret 27 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
+ *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> turret 35 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
  * Found:     gate open, wait 1 -> gate closed -> back 28 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 28 -> gate open, wait 1 -> gate closed
  *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
@@ -51,7 +51,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
 
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
-    public static double F_TURRET_RIGHT_DEG = 27.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
+    public static double F_TURRET_RIGHT_DEG = 35.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
     public static double F_BACK_1_IN = 28.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
     public static double F_FORWARD_1_IN = 12.0;
@@ -80,7 +80,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     private boolean gateIsOpen = true;                   // gate starts OPEN
     private double lastIntakePower = Double.NaN;
     private double manualTurretAngle = 0.0;              // fixed turret angle used while manualTurret is true
-    private double originalTurretAngle = 0.0;             // turret angle (deg) before the 27 deg right turn; the turret goes back here at the end
+    private double originalTurretAngle = 0.0;             // turret angle (deg) before the 35 deg right turn; the turret goes back here at the end
     private boolean manualTurret = false;               // true = turret motor goes to a fixed angle (not-found path), auto-aim is ignored
     private double targetTurretAngle = 0.0;              // degrees, 0 = center home
     private final ElapsedTime tagLostTimer = new ElapsedTime(); // time since the aim target was last seen
@@ -172,7 +172,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
         holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait
         liftUp(intakeLiftRight);                                              // 10. right lift UP
         setIntake(false);                                                     //     stop intake
-        // Turret MOTOR turns 27 deg to the RIGHT so the camera has a better view of the AprilTag. Auto-aim stops and the turret holds this angle.
+        // Turret MOTOR turns 35 deg to the RIGHT so the camera has a better view of the AprilTag. Auto-aim stops and the turret holds this angle.
         // Its original angle is remembered, so the end of the auto can put it back exactly there.
         if (turret != null) {
             double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
@@ -228,13 +228,13 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
             setIntake(false);                                  // intake off
             moveAlongHeading(drive, -F_BACK_3_IN);             // back 75
             shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 18
-            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 27 deg right turn
+            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn
         } else {
             // ---------- Tag NOT found ----------
             setIntake(false);                                  // intake off
             moveAlongHeading(drive, -N_BACK_IN);               // back 75
             shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 18
-            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 27 deg right turn
+            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn
         }
 
         // Intake and flywheel keep running until the period ends.
