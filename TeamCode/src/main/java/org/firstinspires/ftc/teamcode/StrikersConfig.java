@@ -64,9 +64,9 @@ public class StrikersConfig {
     // --- Battery-based flywheel speed (read once at init, used by teleop and all autos) ---
     public static double BATTERY_HIGH_VOLTS = 13.0;      // above this -> HIGH_BATTERY_RPM
     public static double BATTERY_LOW_VOLTS = 12.5;       // below this -> LOW_BATTERY_RPM
-    public static double HIGH_BATTERY_RPM = 2400.0;      // battery > 13.0 V
-    public static double MID_BATTERY_RPM = 2425.0;       // 12.5 V to 13.0 V, and the default if the battery cannot be read
-    public static double LOW_BATTERY_RPM = 2450.0;       // battery < 12.5 V
+    public static double HIGH_BATTERY_RPM = 2375.0;      // battery > 13.0 V
+    public static double MID_BATTERY_RPM = 2375.0;       // 12.5 V to 13.0 V, and the default if the battery cannot be read
+    public static double LOW_BATTERY_RPM = 2375.0;       // battery < 12.5 V
 
     /** Lowest valid hub battery voltage, or 0 if it cannot be read. */
     public static double readBatteryVolts(HardwareMap hardwareMap) {

@@ -20,7 +20,7 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 2: look for a RED AprilTag, shoot once, then pick up at the flower and park.
  *
  * Flywheel on from the first step (gate already open) while looking for a RED AprilTag (up to 10 s)
- *   -> intake on at 0.5 power (stays 0.5 to the end), wait 3 s (shooting; the gate stays OPEN) -> turret 13 deg left -> back 14 -> left 12 -> lift DOWN
+ *   -> intake on at 0.5 power (stays 0.5 to the end), wait 4 s (shooting; the gate stays OPEN) -> turret 12 deg left -> back 14 -> left 12 -> lift DOWN
  *   -> flywheel -25 RPM -> forward 12 -> wait 3 s -> back 4 -> forward 4 -> wait 2 s -> back 8 -> lift UP -> gate closed -> turret starts back to its start angle -> left 35 -> wait until the turret is back -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
@@ -30,7 +30,7 @@ public class Auto2RedFlower extends LinearOpMode {
 
     public static double TAG_TIMEOUT_SEC = 10.0;  // look for a red AprilTag for up to this long
     private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
-    public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
+    public static double SHOOT_WAIT_SEC = 4.0;    // intake on, gate open: shooting
     public static double SHOOT_INTAKE_POWER = 0.5; // intake power for the shot and for the rest of the auto
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back
@@ -42,7 +42,7 @@ public class Auto2RedFlower extends LinearOpMode {
     public static double BACK_2_IN = 8.0;         // move back after that wait
     public static double FLYWHEEL_RPM_REDUCTION = 25.0; // flywheel RPM lowered by this much after the right lift goes DOWN, for the rest of the auto
     public static double FINAL_SHIFT_LEFT_IN = 35.0; // last sideways shift to the left
-    public static double TURRET_LEFT_DEG = 13.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
+    public static double TURRET_LEFT_DEG = 12.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home after the shot. If it turns the wrong way, make it negative
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -142,7 +142,7 @@ public class Auto2RedFlower extends LinearOpMode {
 
         // The gate stays OPEN after the shot (no close here).
 
-        // Turret MOTOR turns 13 deg to the left. The angle it has BEFORE this turn is remembered, so the end puts it back exactly there.
+        // Turret MOTOR turns 12 deg to the left. The angle it has BEFORE this turn is remembered, so the end puts it back exactly there.
         int originalTurretTicks = (turret != null) ? turret.getCurrentPosition() : 0;
         if (turret != null) {
             double ticksPerDeg = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
