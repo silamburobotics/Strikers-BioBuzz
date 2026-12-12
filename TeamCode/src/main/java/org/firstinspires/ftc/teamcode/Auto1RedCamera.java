@@ -18,14 +18,14 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open, battery speed) -> wait 4 -> intake on at 0.5, wait 3 -> gate closed -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open, battery speed) -> wait 4 -> intake on at 0.5, wait 3 -> gate closed -> intake back to full power -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
- * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
+ * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 + turn cw 90 (at the same time) -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 94 -> shift left 14 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 22 -> gate open, wait 0.5
  *   -> forward 6 -> wait 2 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
- * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake always runs at 0.5.
+ * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable); the intake runs at 0.5 only for the first shot, then at full power.
  */
 @Config
 @Autonomous(name = "1RedCamera", group = "Auto")
@@ -41,10 +41,11 @@ public class Auto1RedCamera extends LinearOpMode {
     // Opening (both outcomes)
     public static double SPINUP_WAIT_SEC = 4.0;
     public static double SHOOT_WAIT_SEC = 3.0;
-    public static double AUTO_INTAKE_POWER = 0.5;     // intake power whenever the intake is on in this auto
+    public static double SHOOT_INTAKE_POWER = 0.5;    // intake power for the first shot only; full power (StrikersConfig.INTAKE_POWER) after the gate closes
     public static double OPEN_TURRET_RIGHT_DEG = 35.0; // turret MOTOR turns this far RIGHT after the intake stops, so the camera sees the tags; turns back (left) after the search
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
+    public static boolean LIFT_DOWN_WITH_SHIFT = true; // true = the right lift goes DOWN at the START of the shift right (same time); false = after the shift
     public static double OPEN_FORWARD_IN = 7.0;
     public static double OPEN_WAIT_SEC = 1.0;
     public static double OPEN_FORWARD_2_IN = 4.0;     // forward after lift UP / intake stop, before the shift left
@@ -56,6 +57,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double F_SHIFT_RIGHT_1_IN = 34.0;
     public static double F_BACK_1_IN = 34.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
+    public static boolean F_COMBINE_BACK_AND_TURN = true; // true = the move back 34 and the clockwise 90 turn happen AT THE SAME TIME; false = one after the other
     public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 2.0;
     public static double F_BACK_2_IN = 12.0;
@@ -66,6 +68,7 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double N_BACK_IN = 94.0;
     public static double N_SHIFT_LEFT_1_IN = 14.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
+    public static boolean N_COMBINE_BACK_AND_TURN = true; // true = back, shift left and the 180 turn happen AT THE SAME TIME (one diagonal move while turning); false = one after the other
     public static double N_FORWARD_1_IN = 22.0;
     public static double N_GATE_WAIT_SEC = 0.5;
     public static double N_FORWARD_2_IN = 6.0;
@@ -161,12 +164,14 @@ public class Auto1RedCamera extends LinearOpMode {
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on (battery speed), gate already open
         holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
-        intake.setPower(AUTO_INTAKE_POWER);                                   // 3. intake on (0.5)
+        intake.setPower(SHOOT_INTAKE_POWER);                                  // 3. intake on (0.5)
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
         gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
+        intake.setPower(StrikersConfig.INTAKE_POWER);                         //    intake back to full power
         moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5. back
+        if (LIFT_DOWN_WITH_SHIFT) liftDown(intakeLiftRight);                  // 7. right lift DOWN starts moving now, while the robot shifts right
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
-        liftDown(intakeLiftRight);                                            // 7. right lift DOWN
+        if (!LIFT_DOWN_WITH_SHIFT) liftDown(intakeLiftRight);                 // 7. (old order) right lift DOWN after the shift
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
         liftUp(intakeLiftRight);                                              // 9. right lift UP
         holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 10. wait
@@ -184,7 +189,7 @@ public class Auto1RedCamera extends LinearOpMode {
         ElapsedTime tagTimer = new ElapsedTime();
         searchingTag = true;
         shiftSideways(drive, OPEN_SHIFT_LEFT_IN);
-        if (opModeIsActive()) intake.setPower(AUTO_INTAKE_POWER); // start intake (0.5)
+        if (opModeIsActive()) intake.setPower(StrikersConfig.INTAKE_POWER); // start intake (full power)
 
         // ---------- Keep looking for a RED AprilTag if it was not seen during the move ----------
         // The total search window is TAG_TIMEOUT_SEC from the start of the shift left, so no extra wait if the move took longer.
@@ -212,8 +217,12 @@ public class Auto1RedCamera extends LinearOpMode {
             holdFlywheel(rpm, F_GATE_WAIT_SEC, "Tag found: gate open");
             shiftSideways(drive, -F_SHIFT_RIGHT_1_IN);
             gate.setPosition(StrikersConfig.CLOSED_POSITION);
-            moveAlongHeading(drive, -F_BACK_1_IN);
-            turnDegrees(drive, F_TURN_1_DEG);
+            if (F_COMBINE_BACK_AND_TURN) {
+                moveBackLeftAndTurn(drive, F_BACK_1_IN, 0.0, F_TURN_1_DEG);      // back 34 + turn clockwise 90 at the same time
+            } else {
+                moveAlongHeading(drive, -F_BACK_1_IN);
+                turnDegrees(drive, F_TURN_1_DEG);
+            }
             liftDown(intakeLiftRight);
             moveAlongHeading(drive, F_FORWARD_1_IN);
             holdFlywheel(rpm, F_WAIT_1_SEC, "Waiting");
@@ -227,9 +236,13 @@ public class Auto1RedCamera extends LinearOpMode {
             // Flywheel target is lowered by SECOND_SHOT_RPM_REDUCTION (20) for the long move back and for the rest of the auto.
             flywheelTargetRPM -= SECOND_SHOT_RPM_REDUCTION;
             rpm = flywheelTargetRPM;
-            moveAlongHeading(drive, -N_BACK_IN);
-            shiftSideways(drive, N_SHIFT_LEFT_1_IN);
-            turnDegrees(drive, N_TURN_DEG);
+            if (N_COMBINE_BACK_AND_TURN) {
+                moveBackLeftAndTurn(drive, N_BACK_IN, N_SHIFT_LEFT_1_IN, N_TURN_DEG); // back 94 + shift left 14 + turn 180 at the same time
+            } else {
+                moveAlongHeading(drive, -N_BACK_IN);
+                shiftSideways(drive, N_SHIFT_LEFT_1_IN);
+                turnDegrees(drive, N_TURN_DEG);
+            }
             manualTurretAngle = NOT_FOUND_TURRET_ANGLE_DEG;
             manualTurret = true; // turret MOTOR moves to the fixed angle from 0 (no hand turning); auto-aim is off for the rest of the auto
             liftDown(intakeLiftRight);
@@ -296,6 +309,22 @@ public class Auto1RedCamera extends LinearOpMode {
         runWithFlywheel(
                 drive.actionBuilder(drive.localizer.getPose())
                         .turn(Math.toRadians(degrees))
+                        .build());
+    }
+
+    /**
+     * Moves back, shifts left and turns AT THE SAME TIME: one straight diagonal line to the end spot while the heading turns
+     * (positive turn = anticlockwise). The end spot is the same as back -> left -> turn done one after the other.
+     */
+    private void moveBackLeftAndTurn(MecanumDrive drive, double backInches, double leftInches, double turnDegrees) {
+        if (!opModeIsActive()) return;
+        Pose2d here = drive.localizer.getPose();
+        double heading = here.heading.toDouble();
+        double x = here.position.x - backInches * Math.cos(heading) - leftInches * Math.sin(heading);
+        double y = here.position.y - backInches * Math.sin(heading) + leftInches * Math.cos(heading);
+        runWithFlywheel(
+                drive.actionBuilder(here)
+                        .strafeToLinearHeading(new Vector2d(x, y), heading + Math.toRadians(turnDegrees))
                         .build());
     }
 
