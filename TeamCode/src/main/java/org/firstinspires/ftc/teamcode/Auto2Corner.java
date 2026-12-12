@@ -29,7 +29,7 @@ import com.qualcomm.robotcore.util.Range;
 public class Auto2Corner extends LinearOpMode {
 
     public static double WAIT_TOTAL_SEC = 12.0;   // the robot waits until this many seconds have passed since the start of the first move
-    public static double FLYWHEEL_RPM = 2500.0;   // fixed flywheel speed for this auto only (not from the battery)
+    public static double FLYWHEEL_RPM = 2450.0;   // fixed flywheel speed for this auto only (not from the battery)
     private double flywheelTargetRPM = FLYWHEEL_RPM;
     public static double SPINUP_WAIT_SEC = 6.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 4.0;    // intake on, gate open: shooting
