@@ -25,7 +25,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
     public static double AUTO_PERIOD_SEC = 30.0;
     public static double MIN_REMAINING_TIME_FOR_TAG_ROUTE_SEC = 10.0;
-    public static double TAG_TIMEOUT_SEC = 15.0;
+    public static double TAG_TIMEOUT_SEC = 12.0;
     public static double SPINUP_WAIT_SEC = 2.3;       // now the LONGEST spin-up wait: it ends early when the flywheel is at speed
 
     // ---- Shooting-consistency control copied from the Warriors repo (Auto1Red). true = use it; false = the normal AutoFlywheel control ----
