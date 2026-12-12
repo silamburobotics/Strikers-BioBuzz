@@ -23,8 +23,8 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 21 -> gate open, wait 1.5
- *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
+ * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 27 -> gate open, wait 1.5 -> gate closed -> wait for speed (max 1) -> gate open, wait 1.5
+ *   -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
  * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery); the intake runs at full power.
  */
@@ -81,10 +81,8 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double N_BACK_IN = 95.0;
     public static double N_SHIFT_LEFT_1_IN = 16.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
-    public static double N_FORWARD_1_IN = 21.0;
+    public static double N_FORWARD_1_IN = 27.0;
     public static double N_GATE_WAIT_SEC = 1.5;
-    public static double N_FORWARD_2_IN = 6.0;
-    public static double N_WAIT_SEC = 1.0;
     public static double N_BACK_2_IN = 20.0;
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
     public static double N_BACK_3_IN = 30.0;
@@ -269,11 +267,12 @@ public class Auto1RedCamera extends LinearOpMode {
             manualTurret = true; // turret MOTOR moves to the fixed angle from 0 (no hand turning); auto-aim is off for the rest of the auto
             liftDown(intakeLiftRight);
             moveAlongHeading(drive, N_FORWARD_1_IN);
+            if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
+            holdFlywheel(rpm, N_GATE_WAIT_SEC, "Gate open (second shot)");
+            gate.setPosition(StrikersConfig.CLOSED_POSITION);                 // close the gate between the two shots
             waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             if (opModeIsActive()) gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, N_GATE_WAIT_SEC, "Gate open (second shot)");
-            moveAlongHeading(drive, N_FORWARD_2_IN);
-            holdFlywheel(rpm, N_WAIT_SEC, "Waiting");
             moveAlongHeading(drive, -N_BACK_2_IN);
             liftUp(intakeLiftRight);
             manualTurretAngle = 0.0; // turret MOTOR goes back to the 0 deg home position
