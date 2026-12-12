@@ -21,8 +21,8 @@ import com.qualcomm.robotcore.util.Range;
  *
  * Opening: flywheel on (gate open) -> wait until at speed (max 1) -> back 1 -> intake on at full power, wait 1 -> gate closed -> back 9 -> shift right 50
  *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> turret 35 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
- * Found:     gate open, wait 1 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 34 -> gate open, wait 1 -> gate closed
+ * Found:     flywheel +70 RPM -> gate open, wait 1.5 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
+ *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 34 -> gate open, wait 1.5 -> gate closed
  *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
@@ -64,7 +64,8 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public static double OPEN_SHIFT_LEFT_IN = 16.0;
 
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
-    public static double F_GATE_WAIT_SEC = 1.0;
+    public static double F_RPM_INCREASE = 70.0;       // tag found: flywheel RPM raised by this much for the rest of the auto
+    public static double F_GATE_WAIT_SEC = 1.5;
     public static double F_TURRET_RIGHT_DEG = 35.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
     public static double F_BACK_1_IN = 34.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
@@ -73,7 +74,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public static double F_BACK_2_IN = 12.0;
     public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
     public static double F_FORWARD_3_IN = 34.0;
-    public static double F_GATE_2_WAIT_SEC = 1.0;
+    public static double F_GATE_2_WAIT_SEC = 1.5;
     public static double F_BACK_3_IN = 75.0;
     public static double F_SHIFT_RIGHT_4_IN = 18.0;
 
@@ -237,6 +238,9 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
 
         if (tagFound) {
             // ---------- Tag FOUND ----------
+            // Flywheel target is raised by F_RPM_INCREASE (70) for the rest of the auto.
+            flywheelTargetRPM += F_RPM_INCREASE;
+            rpm = flywheelTargetRPM;
             waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             gate.setPosition(StrikersConfig.OPEN_POSITION);
             gateIsOpen = true;
