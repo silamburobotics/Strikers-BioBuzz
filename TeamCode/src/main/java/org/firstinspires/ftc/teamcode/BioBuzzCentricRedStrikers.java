@@ -182,8 +182,8 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
 
         while (opModeIsActive()) {
 
-            // --- Auto-Aim Control (Gamepad 2: Left Bumper / G2.LB = Hold to turn auto-aim OFF; release = ON) ---
-            boolean isAutoAimEngaged = !gamepad2.left_bumper;
+            // --- Auto-Aim Control (Gamepad 2: Left Bumper / G2.LB = Hold to turn auto-aim ON; release = OFF and the turret returns to 0 deg) ---
+            boolean isAutoAimEngaged = gamepad2.left_bumper;
 
             // Update Limelight Vision Subsystem: Camera stream & AprilTag processing ONLY run while auto-aim is engaged (saves CPU & battery)
             visionSubsystem.setCameraActive(isAutoAimEngaged);
@@ -275,7 +275,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
             double targetShifterPos = isShifterOpen ? StrikersConfig.SHIFTER_OPEN_POSITION : StrikersConfig.SHIFTER_CLOSED_POSITION;
             shifterServo.setPosition(targetShifterPos);
 
-            // --- Turret Auto-Aim to AprilTag when active; holds its last target if the tag is lost; Center Home (0.0°) only when auto-aim is OFF ---
+            // --- Turret Auto-Aim to AprilTag when active; holds its last target if the tag is lost; Center Home (0.0°, the turret's start position) whenever auto-aim is OFF ---
             double ticksPerDegree = (StrikersConfig.TURRET_TICKS_PER_REV * StrikersConfig.TURRET_GEAR_RATIO) / 360.0;
             double currentTurretAngle = turret.getCurrentPosition() / ticksPerDegree;
 
@@ -284,7 +284,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
                     targetTurretAngle = visionSubsystem.getTurretTargetAngle(currentTurretAngle);
                 }
             } else if (!isAutoAimEngaged) {
-                targetTurretAngle = 0.0; // Auto-aim OFF (G2.LB held): go to Center Home
+                targetTurretAngle = 0.0; // Auto-aim OFF (G2.LB not held): go back to Center Home (0 deg = where the turret was at the start of teleop)
             }
             // else: auto-aim ON but tag lost/not visible -> keep the last target so the turret holds still instead of returning to center
             targetTurretAngle = Range.clip(targetTurretAngle, -StrikersConfig.TURRET_MAX_ANGLE_DEG, StrikersConfig.TURRET_MAX_ANGLE_DEG);
@@ -376,7 +376,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
                 telemetry.addData("Limelight Target", "[SEARCHING] Looking for RED tags (31, 32, 35, 36)...");
             }
 
-            telemetry.addData("Turret Auto-Aim", "G2.LB Hold = OFF: %s (Status: %s)",
+            telemetry.addData("Turret Auto-Aim", "G2.LB Hold = ON: %s (Status: %s)",
                     gamepad2.left_bumper ? "HELD" : "RELEASED",
                     isAutoAimEngaged ? "ACTIVE" : "OFF (Center Home)");
             telemetry.addData("Turret Angle", "Target: %.1f° | Current: %.1f° (%d ticks)",
