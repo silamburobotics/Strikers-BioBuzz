@@ -20,10 +20,10 @@ import com.qualcomm.robotcore.util.Range;
  * BLUE alliance, Start 1: shoot, move, look for a BLUE AprilTag, then run the Tag Found or Tag Not Found path.
  *
  * Opening: flywheel on (gate open, 2350 RPM) -> back 1 -> wait until at speed (max 1) -> intake on at full power, wait 1.5 -> back 9 -> gate closed -> shift right 50
- *   -> lift DOWN -> forward 6 -> wait 1 -> lift UP -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
+ *   -> lift DOWN -> forward 6 -> wait 0.5 -> back 1 -> wait 0.5 -> lift UP -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 19 -> gate open, wait 1.5 -> forward 5 -> gate open, wait 1.5
+ * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 20 -> gate open, wait 1.5 -> forward 5 -> gate open, wait 1.5
  *   -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
  * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery); the intake runs at full power.
@@ -61,7 +61,9 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
     public static boolean LIFT_DOWN_WITH_SHIFT = true; // true = the right lift goes DOWN at the START of the shift right (same time); false = after the shift
     public static double OPEN_FORWARD_IN = 6.0;
-    public static double OPEN_WAIT_SEC = 1.0;
+    public static double OPEN_WAIT_SEC = 0.5;        // wait after the forward move
+    public static double OPEN_NUDGE_BACK_IN = 1.0;   // small move back before the lift goes UP
+    public static double OPEN_WAIT_2_SEC = 0.5;      // wait after that small move back, before the lift UP
     public static double OPEN_FORWARD_2_IN = 4.0;     // forward after lift UP / intake stop, before the shift left
     public static double OPEN_SHIFT_LEFT_IN = 20.0;
 
@@ -81,7 +83,7 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double N_BACK_IN = 95.0;
     public static double N_SHIFT_LEFT_1_IN = 16.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
-    public static double N_FORWARD_1_IN = 19.0;
+    public static double N_FORWARD_1_IN = 20.0;
     public static double N_FORWARD_2_IN = 5.0;        // forward between the two second-shot gate-opens
     public static double N_GATE_WAIT_SEC = 1.5;
     public static double N_BACK_2_IN = 20.0;
@@ -201,7 +203,9 @@ public class Auto1BlueCamera extends LinearOpMode {
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
         if (!LIFT_DOWN_WITH_SHIFT) liftDown(intakeLiftRight);                 // 7. (old order) right lift DOWN after the shift
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
-        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait
+        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait 0.5 s
+        moveAlongHeading(drive, -OPEN_NUDGE_BACK_IN);                         //    move back 1 in
+        holdFlywheel(rpm, OPEN_WAIT_2_SEC, "Waiting");                        //    wait 0.5 s
         liftUp(intakeLiftRight);                                              // 10. lift UP (after the wait)
         // (the intake is NOT stopped here: it keeps running at full power)
         // Turret MOTOR turns 35 deg to the RIGHT so the camera has a better view of the AprilTags. Auto-aim stops and the turret holds this angle.
