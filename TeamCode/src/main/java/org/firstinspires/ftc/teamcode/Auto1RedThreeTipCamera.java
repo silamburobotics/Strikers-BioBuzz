@@ -18,10 +18,10 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open) -> wait 5 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
- *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> turret 27 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
- * Found:     gate open, wait 1 -> gate closed -> back 26 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 26 -> gate open, wait 1 -> gate closed
+ * Opening: flywheel on (gate open) -> back 10 -> wait 3 -> intake on at 0.5, wait 4 -> gate closed -> intake back to full power -> shift right 50
+ *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> turret 27 deg right -> forward 4 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
+ * Found:     gate open, wait 1 -> gate closed -> back 28 -> turn cw 90 -> lift DOWN -> forward 12
+ *   -> wait 2 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 28 -> gate open, wait 1 -> gate closed
  *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
@@ -39,11 +39,12 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 5.0;
-    public static double SHOOT_WAIT_SEC = 1.0;
+    public static double SPINUP_WAIT_SEC = 3.0;   // wait after the move back, flywheel running
+    public static double SHOOT_WAIT_SEC = 4.0;
+    public static double SHOOT_INTAKE_POWER = 0.5;    // intake power for the first shot only; full power again after the gate closes
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
-    public static double OPEN_FORWARD_IN = 8.0;
+    public static double OPEN_FORWARD_IN = 7.0;
     public static double OPEN_WAIT_SEC = 1.0;
     public static double OPEN_FORWARD_2_IN = 4.0;     // forward after lift UP / intake stop, before the shift left
     public static double OPEN_SHIFT_LEFT_IN = 16.0;
@@ -51,13 +52,13 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
     public static double F_TURRET_RIGHT_DEG = 27.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
-    public static double F_BACK_1_IN = 26.0;
+    public static double F_BACK_1_IN = 28.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
     public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 2.0;
     public static double F_BACK_2_IN = 12.0;
     public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
-    public static double F_FORWARD_3_IN = 26.0;
+    public static double F_FORWARD_3_IN = 28.0;
     public static double F_GATE_2_WAIT_SEC = 1.0;
     public static double F_BACK_3_IN = 75.0;
     public static double F_SHIFT_RIGHT_4_IN = 18.0;
@@ -74,7 +75,8 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     private LimelightShooterSubsystem vision;
     private DcMotorEx turret;                            // null if the turret is not in the robot configuration
     private DcMotorEx intakeMotor;                      // intake motor, driven from updateFlywheel()
-    private boolean intakeOn = false;                    // intake requested ON (always full power)
+    private boolean intakeOn = false;                    // intake requested ON (full power, except during the first shot)
+    private boolean intakeShotMode = false;              // true only during the first shot: intake runs at SHOOT_INTAKE_POWER
     private boolean gateIsOpen = true;                   // gate starts OPEN
     private double lastIntakePower = Double.NaN;
     private double manualTurretAngle = 0.0;              // fixed turret angle used while manualTurret is true
@@ -155,12 +157,15 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
 
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
-        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
-        setIntake(true);                                                      // 3. intake on (normal speed)
+        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 2. back 10 (the flywheel spins up while the robot moves)
+        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 3. wait for spin-up
+        intakeShotMode = true;                                                //    first shot: intake at SHOOT_INTAKE_POWER (0.5)
+        setIntake(true);                                                      // 4. intake on
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
-        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 4. gate closed
+        gate.setPosition(StrikersConfig.CLOSED_POSITION);                     // 5. gate closed
         gateIsOpen = false;
-        moveAlongHeading(drive, -OPEN_BACK_IN);                               // 5. back
+        intakeShotMode = false;                                               //    intake back to full power
+        applyIntake();
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // 6. shift right
         liftDown(intakeLiftRight);                                            // 7. right lift DOWN
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
@@ -363,7 +368,7 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
     private void applyIntake() {
         if (intakeMotor == null) return;
         double p = !intakeOn ? 0.0
-                : StrikersConfig.INTAKE_POWER; // always the normal (full) intake power, even while the gate is open
+                : (intakeShotMode ? SHOOT_INTAKE_POWER : StrikersConfig.INTAKE_POWER); // full power, except the first shot
         if (p != lastIntakePower) {
             intakeMotor.setPower(p);
             lastIntakePower = p;
