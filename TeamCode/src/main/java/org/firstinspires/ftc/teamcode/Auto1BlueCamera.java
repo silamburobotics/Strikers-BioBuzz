@@ -23,7 +23,7 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 27 -> gate open, wait 1.5 -> gate closed -> wait for speed (max 1) -> gate open, wait 1.5
+ * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 27 -> gate open, wait 1.5 -> gate closed -> wait for speed (max 1) -> gate open, wait 1.5
  *   -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
  * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery); the intake runs at full power.
@@ -87,7 +87,7 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double N_TURN_2_DEG = -60.0;        // clockwise 60
     public static double N_BACK_3_IN = 30.0;
     public static double NOT_FOUND_TURRET_ANGLE_DEG = 25.0; // not-found path: the turret MOTOR moves to this fixed angle from 0 (+ = left, - = right), instead of auto-aim. If it turns the wrong way, make it negative
-    public static double SECOND_SHOT_RPM_REDUCTION = 20.0; // flywheel RPM lowered by this much from the long move back in this path onward
+    public static double SECOND_SHOT_RPM_REDUCTION = 30.0; // flywheel RPM lowered by this much from the long move back in this path onward
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -257,7 +257,7 @@ public class Auto1BlueCamera extends LinearOpMode {
         } else {
             // ---------- Tag NOT found ----------
             if (turret != null) manualTurretAngle = originalTurretAngle;  // turret MOTOR turns 35 deg back LEFT (to its original angle)
-            // Flywheel target is lowered by SECOND_SHOT_RPM_REDUCTION (20) for the long move back and for the rest of the auto.
+            // Flywheel target is lowered by SECOND_SHOT_RPM_REDUCTION (30) for the long move back and for the rest of the auto.
             flywheelTargetRPM -= SECOND_SHOT_RPM_REDUCTION;
             rpm = flywheelTargetRPM;
             moveAlongHeading(drive, -N_BACK_IN);
