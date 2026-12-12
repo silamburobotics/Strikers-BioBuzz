@@ -21,8 +21,8 @@ import com.qualcomm.robotcore.util.Range;
  *
  * Opening: flywheel on (gate open) -> wait until at speed (max 1) -> intake on at full power, wait 1 -> gate closed -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 7 -> wait 1 -> lift UP -> stop intake -> turret 35 deg right -> forward 4 -> shift left 16 -> start intake -> look for a BLUE AprilTag during that move (up to 12 s from its start).
- * Found:     gate open, wait 1 -> gate closed -> back 28 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 28 -> gate open, wait 1 -> gate closed
+ * Found:     gate open, wait 1 -> gate closed -> back 30 -> turn cw 90 -> lift DOWN -> forward 12
+ *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 30 -> gate open, wait 1 -> gate closed
  *   -> intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the blue LEFT (39,40) and RIGHT (43,44) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
@@ -64,13 +64,13 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
     public static double F_TURRET_RIGHT_DEG = 35.0;   // tag found: the turret MOTOR turns this far RIGHT first (and goes back to its original angle at the end)
-    public static double F_BACK_1_IN = 28.0;
+    public static double F_BACK_1_IN = 30.0;
     public static double F_TURN_1_DEG = -90.0;        // clockwise 90
     public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 1.0;
     public static double F_BACK_2_IN = 12.0;
     public static double F_TURN_2_DEG = 90.0;         // anticlockwise 90
-    public static double F_FORWARD_3_IN = 28.0;
+    public static double F_FORWARD_3_IN = 30.0;
     public static double F_GATE_2_WAIT_SEC = 1.0;
     public static double F_BACK_3_IN = 75.0;
     public static double F_SHIFT_RIGHT_4_IN = 18.0;
@@ -247,7 +247,7 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
             moveAlongHeading(drive, -F_BACK_2_IN);
             liftUp(intakeLiftRight);
             turnDegrees(drive, F_TURN_2_DEG);                  // turn anticlockwise 90
-            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 26
+            moveAlongHeading(drive, F_FORWARD_3_IN);           // forward 30
             waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             if (opModeIsActive()) { gate.setPosition(StrikersConfig.OPEN_POSITION); gateIsOpen = true; }
             holdFlywheel(rpm, F_GATE_2_WAIT_SEC, "Gate open (shot)");
