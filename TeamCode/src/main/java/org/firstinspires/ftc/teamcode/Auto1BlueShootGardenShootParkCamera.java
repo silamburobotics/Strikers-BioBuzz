@@ -72,6 +72,7 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
         // Right intake lift servo, same as teleop: starts UP. (null if it is not in the robot configuration)
         Servo intakeLiftRight;
         try {
+            AutoLift.setupLeft(hardwareMap); // left lift servo moves together with the right one, like teleop
             intakeLiftRight = hardwareMap.get(Servo.class, StrikersConfig.INTAKE_LIFT_RIGHT_NAME);
             if (intakeLiftRight != null) {
                 intakeLiftRight.setDirection(Servo.Direction.REVERSE);
@@ -79,7 +80,7 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
         } catch (Exception e) {
             intakeLiftRight = null;
         }
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+        AutoLift.set(intakeLiftRight, StrikersConfig.INTAKE_LIFT_UP_POS);
 
         // Flywheels
         shooter1 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_1_NAME);

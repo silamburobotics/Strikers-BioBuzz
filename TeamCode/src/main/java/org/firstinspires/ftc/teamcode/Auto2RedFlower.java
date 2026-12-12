@@ -89,6 +89,7 @@ public class Auto2RedFlower extends LinearOpMode {
         // Right intake lift servo, same as teleop: starts UP. (null if it is not in the robot configuration)
         Servo intakeLiftRight;
         try {
+            AutoLift.setupLeft(hardwareMap); // left lift servo moves together with the right one, like teleop
             intakeLiftRight = hardwareMap.get(Servo.class, StrikersConfig.INTAKE_LIFT_RIGHT_NAME);
             if (intakeLiftRight != null) {
                 intakeLiftRight.setDirection(Servo.Direction.REVERSE);
@@ -96,7 +97,7 @@ public class Auto2RedFlower extends LinearOpMode {
         } catch (Exception e) {
             intakeLiftRight = null;
         }
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+        AutoLift.set(intakeLiftRight, StrikersConfig.INTAKE_LIFT_UP_POS);
 
         // Flywheels
         shooter1 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_1_NAME);
@@ -188,7 +189,7 @@ public class Auto2RedFlower extends LinearOpMode {
         shiftSideways(drive, SHIFT_LEFT_IN);       // shift left 12
 
         // Right lift DOWN (same position as teleop's bumper-held DOWN).
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_DOWN_POS);
+        AutoLift.set(intakeLiftRight, StrikersConfig.INTAKE_LIFT_DOWN_POS);
 
         // Flywheel target is lowered by FLYWHEEL_RPM_REDUCTION (25) for the rest of the auto.
         flywheelTargetRPM -= FLYWHEEL_RPM_REDUCTION;
@@ -203,7 +204,7 @@ public class Auto2RedFlower extends LinearOpMode {
         moveAlongHeading(drive, -BACK_2_IN);       // move back 8
 
         // Right lift UP.
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+        AutoLift.set(intakeLiftRight, StrikersConfig.INTAKE_LIFT_UP_POS);
 
         // Close the gate.
         gate.setPosition(StrikersConfig.CLOSED_POSITION);

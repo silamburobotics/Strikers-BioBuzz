@@ -60,9 +60,10 @@ public class Auto2RedShootPark extends LinearOpMode {
 
         // Right intake lift servo: UP at INIT and stays UP for the whole auto. (skipped if it is not in the robot configuration)
         try {
+            AutoLift.setupLeft(hardwareMap); // left lift servo moves together with the right one, like teleop
             Servo intakeLiftRight = hardwareMap.get(Servo.class, StrikersConfig.INTAKE_LIFT_RIGHT_NAME);
             intakeLiftRight.setDirection(Servo.Direction.REVERSE);
-            intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+            AutoLift.set(intakeLiftRight, StrikersConfig.INTAKE_LIFT_UP_POS);
         } catch (Exception ignored) {
             // no right lift servo configured
         }

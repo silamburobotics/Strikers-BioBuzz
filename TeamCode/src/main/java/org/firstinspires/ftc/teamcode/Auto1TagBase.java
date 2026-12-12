@@ -88,13 +88,14 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
         Servo intakeLiftRight;
         try {
+            AutoLift.setupLeft(hardwareMap); // left lift servo moves together with the right one, like teleop
             intakeLiftRight = hardwareMap.get(Servo.class, StrikersConfig.INTAKE_LIFT_RIGHT_NAME);
             intakeLiftRight.setDirection(Servo.Direction.REVERSE);
         } catch (Exception e) {
             intakeLiftRight = null;
         }
         if (intakeLiftRight != null) {
-            intakeLiftRight.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+            AutoLift.set(intakeLiftRight, StrikersConfig.INTAKE_LIFT_UP_POS);
         }
 
         shooter1 = hardwareMap.get(DcMotorEx.class, StrikersConfig.MOTOR_1_NAME);
@@ -217,13 +218,13 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
     private void liftDown(Servo lift) {
         if (lift != null && opModeIsActive()) {
-            lift.setPosition(StrikersConfig.INTAKE_LIFT_DOWN_POS);
+            AutoLift.set(lift, StrikersConfig.INTAKE_LIFT_DOWN_POS);
         }
     }
 
     private void liftUp(Servo lift) {
         if (lift != null && opModeIsActive()) {
-            lift.setPosition(StrikersConfig.INTAKE_LIFT_UP_POS);
+            AutoLift.set(lift, StrikersConfig.INTAKE_LIFT_UP_POS);
         }
     }
 
