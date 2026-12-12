@@ -53,6 +53,7 @@ public class Auto2RedFlower extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        StrikersConfig.applyTelemetrySettings(telemetry);
         // Flywheel speed from battery voltage (read once at init; 2860 if unreadable)
         flywheelTargetRPM = StrikersConfig.getBatteryAdjustedRPM(hardwareMap);
         // Drive (Road Runner + Pinpoint)

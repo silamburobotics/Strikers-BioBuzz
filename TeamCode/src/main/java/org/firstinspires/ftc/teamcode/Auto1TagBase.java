@@ -12,6 +12,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
@@ -25,7 +26,18 @@ public abstract class Auto1TagBase extends LinearOpMode {
     public static double AUTO_PERIOD_SEC = 30.0;
     public static double MIN_REMAINING_TIME_FOR_TAG_ROUTE_SEC = 10.0;
     public static double TAG_TIMEOUT_SEC = 21.0;
-    public static double SPINUP_WAIT_SEC = 2.3;
+    public static double SPINUP_WAIT_SEC = 2.3;       // now the LONGEST spin-up wait: it ends early when the flywheel is at speed
+
+    // ---- Shooting-consistency control copied from the Warriors repo (Auto1Red). true = use it; false = the normal AutoFlywheel control ----
+    public static boolean USE_WARRIORS_FLYWHEEL = true;
+    public static double W_KV = 0.00025;              // power per RPM at 12 V (the "base" power)
+    public static double W_KS = 0.0;                  // small constant power to overcome friction
+    public static double W_KP = 0.001;                // extra power per RPM of error (100 RPM low -> +0.10 power)
+    public static double W_KI = 0.0005;               // removes the last bit of steady error
+    public static double I_ZONE_RPM = 150.0;          // only build up KI when within this many RPM of target
+    public static double READY_TOLERANCE_RPM = 25.0;  // wait-until-at-speed: measured RPM must be within +/- this of target...
+    public static double READY_HOLD_MS = 200.0;       // ...continuously for this long
+    public static double READY_TIMEOUT_SEC = 1.5;     // longest wait before the second shot (never get stuck)
     public static double SHOOT_WAIT_SEC = 1.2;
     public static double OPEN_BACK_IN = 10.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
@@ -48,6 +60,10 @@ public abstract class Auto1TagBase extends LinearOpMode {
     private DcMotorEx intake;
     private double flywheelTargetRPM;
     private double smoothedTargetRPM;
+    private VoltageSensor battery;                       // Warriors-style control: battery compensation
+    private double wIntegral = 0.0, wVolts = 12.0;
+    private final ElapsedTime wLoopTimer = new ElapsedTime();
+    private final ElapsedTime wVoltTimer = new ElapsedTime();
     private boolean searchingTag;
     private boolean tagFound;
     private LimelightShooterSubsystem vision;
@@ -56,6 +72,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        StrikersConfig.applyTelemetrySettings(telemetry);
         flywheelTargetRPM = StrikersConfig.getBatteryAdjustedRPM(hardwareMap);
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
 
@@ -88,6 +105,16 @@ public abstract class Auto1TagBase extends LinearOpMode {
         shooter2.setDirection(StrikersConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         AutoFlywheel.setup(shooter1, shooter2);
+        if (USE_WARRIORS_FLYWHEEL) {
+            shooter1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER); // Warriors control sets the power itself; the encoder still counts for RPM
+            try {
+                battery = hardwareMap.voltageSensor.iterator().next();
+                double v = battery.getVoltage();
+                if (v > 6.0) wVolts = v;
+            } catch (Exception e) {
+                battery = null; // no battery compensation (treated as 12 V)
+            }
+        }
 
         vision = new LimelightShooterSubsystem(hardwareMap);
         telemetry.addData("Status", "Ready - %s Start 1 tag auto", isRedAlliance() ? "RED" : "BLUE");
@@ -106,7 +133,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
 
         // Keep the 1Red/1Blue opening sequence unchanged.
         updateFlywheel(rpm);
-        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");
+        waitForFlywheelReady(rpm, SPINUP_WAIT_SEC, "Spinning up", true);
         intake.setPower(StrikersConfig.INTAKE_POWER);
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");
         gate.setPosition(StrikersConfig.CLOSED_POSITION);
@@ -140,6 +167,7 @@ public abstract class Auto1TagBase extends LinearOpMode {
         }
         if (tagFound) {
             // Same second-gate and movement sequence as 1Red/1Blue.
+            waitForFlywheelReady(rpm, READY_TIMEOUT_SEC, "Recovering speed", false);
             intake.setPower(StrikersConfig.INTAKE_POWER);
             gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(rpm, F_GATE_WAIT_SEC, "Tag found: gate open");
@@ -237,6 +265,33 @@ public abstract class Auto1TagBase extends LinearOpMode {
         }
     }
 
+    /**
+     * Waits until the flywheel is really at speed (measured RPM within READY_TOLERANCE_RPM of the target for READY_HOLD_MS),
+     * or until timeoutSec passes (so the auto never gets stuck). Same idea as the Warriors Auto1Red.
+     * If USE_WARRIORS_FLYWHEEL is false: waits the full timeout when holdFullTimeIfDisabled is true, otherwise does not wait.
+     */
+    private void waitForFlywheelReady(double targetRPM, double timeoutSec, String label, boolean holdFullTimeIfDisabled) {
+        if (!USE_WARRIORS_FLYWHEEL) {
+            if (holdFullTimeIfDisabled) holdFlywheel(targetRPM, timeoutSec, label);
+            return;
+        }
+        ElapsedTime timer = new ElapsedTime();
+        ElapsedTime inBand = new ElapsedTime();
+        boolean wasInBand = false;
+        while (opModeIsActive() && timer.seconds() < timeoutSec) {
+            double rpm1 = updateFlywheel(targetRPM);
+            boolean isInBand = smoothedTargetRPM >= targetRPM && Math.abs(targetRPM - rpm1) <= READY_TOLERANCE_RPM;
+            if (isInBand && !wasInBand) inBand.reset();
+            wasInBand = isInBand;
+            if (isInBand && inBand.milliseconds() >= READY_HOLD_MS) break;
+            telemetry.addData("Step", label);
+            telemetry.addData("Time", "%.1f / %.1f s (max)", timer.seconds(), timeoutSec);
+            telemetry.addData("Flywheel RPM", "target %.0f | measured %.0f", targetRPM, rpm1);
+            telemetry.update();
+            sleep(20);
+        }
+    }
+
     private void holdFlywheel(double targetRPM, double seconds, String label) {
         ElapsedTime timer = new ElapsedTime();
         while (opModeIsActive() && timer.seconds() < seconds) {
@@ -258,7 +313,37 @@ public abstract class Auto1TagBase extends LinearOpMode {
         double maxRPMChangePerLoop = 60.0;
         smoothedTargetRPM += Range.clip(targetRPM - smoothedTargetRPM,
                 -maxRPMChangePerLoop, maxRPMChangePerLoop);
-        return AutoFlywheel.update(shooter1, shooter2, smoothedTargetRPM);
+        if (!USE_WARRIORS_FLYWHEEL) {
+            return AutoFlywheel.update(shooter1, shooter2, smoothedTargetRPM); // normal control
+        }
+
+        // Warriors control (copied from the Warriors Auto1Red): ONE power, sent to BOTH motors, battery-compensated:
+        //     power = (KS + KV * rpm) * 12 V / battery + KP * error + KI * integral(error)
+        double rpm = Math.abs((shooter1.getVelocity() * 60.0) / StrikersConfig.TICKS_PER_REV);
+        double dt = Math.min(wLoopTimer.seconds(), 0.1);
+        wLoopTimer.reset();
+        if (battery != null && wVoltTimer.milliseconds() > 250) {   // battery read is slow: only 4x per second
+            try {
+                double v = battery.getVoltage();
+                if (v > 6.0) wVolts = v;
+            } catch (Exception ignored) {
+            }
+            wVoltTimer.reset();
+        }
+        double power;
+        if (smoothedTargetRPM > 50.0) {
+            double error = smoothedTargetRPM - rpm;
+            if (Math.abs(error) < I_ZONE_RPM) wIntegral += error * dt;
+            if (W_KI > 0) wIntegral = Range.clip(wIntegral, -0.2 / W_KI, 0.2 / W_KI);   // KI part limited to +/-0.2 power
+            double feedforward = (W_KS + W_KV * smoothedTargetRPM) * 12.0 / wVolts;
+            power = Range.clip(feedforward + W_KP * error + W_KI * wIntegral, 0.0, 1.0);
+        } else {
+            wIntegral = 0.0;
+            power = 0.0;
+        }
+        shooter1.setPower(power);
+        shooter2.setPower(power);
+        return rpm;
     }
 
     private void stopEverything(MecanumDrive drive, Servo gate) {

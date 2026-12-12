@@ -4,6 +4,8 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+
 /**
  * Configuration Parameters & Tunables for Team STRIKERS.
  * Editable live via FTC Dashboard (http://192.168.43.1:8080/dash).
@@ -53,7 +55,8 @@ public class StrikersConfig {
     public static String MOTOR_1_NAME = "flyWheel1";
     public static String MOTOR_2_NAME = "flyWheel2";
     public static double FLYWHEEL_OPEN_RPM = 2600.0;     // Manual RPM when shifter is OPEN / Nectar mode
-    public static boolean DASHBOARD_ENABLED = true;     // COMPETITION: false = no Dashboard telemetry, no Dashboard camera stream (faster loop). true = for tuning at the pit/practice.
+    public static boolean DASHBOARD_ENABLED = false;    // COMPETITION: false = no Dashboard telemetry, no Dashboard camera stream (faster loop). true = for tuning at the pit/practice.
+    public static boolean TELEMETRY_ENABLED = false;     // COMPETITION: false = the driver station telemetry is sent only about once a minute (almost off). true = normal telemetry for tuning/testing.
     public static boolean USE_DISTANCE_RPM = false;      // false = fixed RPM (open/closed values below/above). true = add 6 RPM per inch of tag distance in teleop.
     public static double FLYWHEEL_CLOSED_RPM = 2375.0;   // Manual RPM when shifter is CLOSED / Pollen mode
     public static double TICKS_PER_REV = 28.0;         // GoBILDA 6000 RPM motor encoder resolution
@@ -67,6 +70,13 @@ public class StrikersConfig {
     public static double HIGH_BATTERY_RPM = 2425.0;      // battery > 13.0 V
     public static double MID_BATTERY_RPM = 2425.0;       // 12.5 V to 13.0 V, and the default if the battery cannot be read
     public static double LOW_BATTERY_RPM = 2450.0;       // battery < 12.5 V
+
+    /** Call at the start of every OpMode. With TELEMETRY_ENABLED false, the driver station telemetry is sent only about once a minute. */
+    public static void applyTelemetrySettings(Telemetry telemetry) {
+        if (!TELEMETRY_ENABLED) {
+            telemetry.setMsTransmissionInterval(60000);
+        }
+    }
 
     /** Lowest valid hub battery voltage, or 0 if it cannot be read. */
     public static double readBatteryVolts(HardwareMap hardwareMap) {

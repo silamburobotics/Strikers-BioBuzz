@@ -63,6 +63,7 @@ public class BioBuzzCentricRedStrikers extends LinearOpMode {
         if (StrikersConfig.DASHBOARD_ENABLED) {
             telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         }
+        StrikersConfig.applyTelemetrySettings(telemetry);
 
         // Bulk reads: all encoder/sensor values on a hub come back in one transfer instead of one per read (faster loop)
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {

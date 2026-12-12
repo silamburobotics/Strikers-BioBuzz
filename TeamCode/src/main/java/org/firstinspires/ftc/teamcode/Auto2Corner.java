@@ -49,6 +49,7 @@ public class Auto2Corner extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        StrikersConfig.applyTelemetrySettings(telemetry);
         // Flywheel speed is fixed (FLYWHEEL_RPM = 2500), not read from the battery.
         flywheelTargetRPM = FLYWHEEL_RPM;
         // Drive (Road Runner + Pinpoint)

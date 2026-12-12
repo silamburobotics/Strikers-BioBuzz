@@ -28,6 +28,7 @@ public class Auto2OnlyPark extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        StrikersConfig.applyTelemetrySettings(telemetry);
         // Drive (Road Runner + Pinpoint)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
 
