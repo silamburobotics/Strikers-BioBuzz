@@ -19,8 +19,8 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 2: look for a RED AprilTag, shoot once, then pick up at the flower and park.
  *
- * Look for a RED AprilTag (up to 10 s) -> flywheel on (gate already open) -> wait 4 s
- *   -> intake on at 0.3 power, wait 2 s (shooting; the gate stays OPEN) -> turret 13 deg left -> back 14 -> left 12 -> lift DOWN
+ * Flywheel on from the first step (gate already open) while looking for a RED AprilTag (up to 10 s)
+ *   -> intake on at 0.5 power (stays 0.5 to the end), wait 3 s (shooting; the gate stays OPEN) -> turret 13 deg left -> back 14 -> left 12 -> lift DOWN
  *   -> flywheel -25 RPM -> forward 12 -> wait 3 s -> back 4 -> forward 4 -> wait 2 s -> back 8 -> lift UP -> gate closed -> turret starts back to its start angle -> left 35 -> wait until the turret is back -> stop everything.
  * The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
@@ -30,9 +30,8 @@ public class Auto2RedFlower extends LinearOpMode {
 
     public static double TAG_TIMEOUT_SEC = 10.0;  // look for a red AprilTag for up to this long
     private double flywheelTargetRPM = StrikersConfig.MID_BATTERY_RPM; // set from the battery at init
-    public static double SPINUP_WAIT_SEC = 1.0;   // flywheel on, gate already open, intake off
-    public static double SHOOT_WAIT_SEC = 2.0;    // intake on, gate open: shooting
-    public static double SHOOT_INTAKE_POWER = 0.3; // intake power during the shot only; normal power again right after
+    public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
+    public static double SHOOT_INTAKE_POWER = 0.5; // intake power for the shot and for the rest of the auto
     public static double EARLY_BACK_IN = 14.0;    // move back after the first shot
     public static double SHIFT_LEFT_IN = 12.0;    // shift left after moving back
     public static double SECOND_MOVE_IN = 12.0;   // forward move after the shift left
@@ -118,12 +117,12 @@ public class Auto2RedFlower extends LinearOpMode {
         }
 
         double flywheelRPM = flywheelTargetRPM;
-         updateFlywheel(flywheelRPM);
         // Look for a RED AprilTag for up to TAG_TIMEOUT_SEC. Stops looking as soon as one is found.
         // The path is the same whether or not a tag is found.
         boolean tagFound = false;
         ElapsedTime tagTimer = new ElapsedTime();
         while (opModeIsActive() && tagTimer.seconds() < TAG_TIMEOUT_SEC) {
+            updateFlywheel(flywheelRPM); // flywheel is ON from the very first step (the gate is already open, the intake is off)
             vision.update(true); // RED alliance AprilTags only (blue tags are ignored)
             tagFound = vision.isTargetVisible();
             telemetry.addData("AprilTag", tagFound ? "DETECTED" : "NOT DETECTED - looking");
@@ -136,14 +135,10 @@ public class Auto2RedFlower extends LinearOpMode {
         vision.stop(); // done with the camera
         if (!opModeIsActive()) return;
 
-        // Flywheel on. The gate is already open and the intake is off.
-        //updateFlywheel(flywheelRPM);
-        holdFlywheel(flywheelRPM, SPINUP_WAIT_SEC, "Spinning up");
-
         // Intake on, then wait (gate is already open, so this is the shooting time).
-        intake.setPower(SHOOT_INTAKE_POWER);   // slow feed (0.3) for the shot
+        intake.setPower(SHOOT_INTAKE_POWER);   // intake at 0.5 from here to the end
         holdFlywheel(flywheelRPM, SHOOT_WAIT_SEC, "Shooting (gate already open)");
-        intake.setPower(StrikersConfig.INTAKE_POWER); // back to normal intake power for the pick-up at the flower
+        // The intake stays at SHOOT_INTAKE_POWER (0.5) for the rest of the auto.
 
         // The gate stays OPEN after the shot (no close here).
 
