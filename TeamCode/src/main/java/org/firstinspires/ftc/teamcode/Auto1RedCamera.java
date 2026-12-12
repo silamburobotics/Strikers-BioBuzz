@@ -20,10 +20,10 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
  * Opening: flywheel on (gate open, 2350 RPM) -> back 1 -> wait until at speed (max 1) -> intake on at full power, wait 1.5 -> back 9 -> gate closed -> shift right 50
- *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> stop intake -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
+ *   -> lift DOWN -> forward 7 -> lift UP -> wait 1 -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
- * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 95 -> shift left 15 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 21 -> gate open, wait 1.5
+ * Not found: turret 35 deg back left -> flywheel -20 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 21 -> gate open, wait 1.5
  *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
  * Turret must start centered. Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery); the intake runs at full power.
@@ -79,7 +79,7 @@ public class Auto1RedCamera extends LinearOpMode {
 
     // Tag NOT found
     public static double N_BACK_IN = 95.0;
-    public static double N_SHIFT_LEFT_1_IN = 15.0;
+    public static double N_SHIFT_LEFT_1_IN = 16.0;
     public static double N_TURN_DEG = 180.0;          // rotate 180 (anticlockwise)
     public static double N_FORWARD_1_IN = 21.0;
     public static double N_GATE_WAIT_SEC = 1.5;
@@ -204,7 +204,7 @@ public class Auto1RedCamera extends LinearOpMode {
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
         liftUp(intakeLiftRight);                                              // 9. right lift UP
         holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 10. wait
-        intake.setPower(0.0);                                                 //     stop intake
+        // (the intake is NOT stopped here: it keeps running at full power)
         // Turret MOTOR turns 35 deg to the RIGHT so the camera has a better view of the AprilTags. Auto-aim stops and the turret holds this angle.
         // Its original angle is remembered, so it can be put back exactly there after the search.
         if (turret != null) {
