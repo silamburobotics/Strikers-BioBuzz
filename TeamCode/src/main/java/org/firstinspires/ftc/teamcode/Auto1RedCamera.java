@@ -20,7 +20,7 @@ import com.qualcomm.robotcore.util.Range;
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
  * Opening: flywheel on (gate open, 2350 RPM) -> back 1 -> wait until at speed (max 1) -> intake on at full power, wait 1.5 -> back 9 -> gate closed -> shift right 50
- *   -> lift DOWN -> forward 7 -> wait 0.5 -> lift UP -> wait 0.5 -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
+ *   -> lift DOWN -> forward 6 -> wait 1 -> lift UP -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 19 -> gate open, wait 1.5 -> forward 5 -> gate open, wait 1.5
@@ -60,9 +60,8 @@ public class Auto1RedCamera extends LinearOpMode {
     public static double OPEN_BACK_IN = 9.0;
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
     public static boolean LIFT_DOWN_WITH_SHIFT = true; // true = the right lift goes DOWN at the START of the shift right (same time); false = after the shift
-    public static double OPEN_FORWARD_IN = 7.0;
-    public static double OPEN_WAIT_SEC = 0.5;        // wait before the lift goes UP
-    public static double OPEN_WAIT_2_SEC = 0.5;      // wait after the lift goes UP
+    public static double OPEN_FORWARD_IN = 6.0;
+    public static double OPEN_WAIT_SEC = 1.0;
     public static double OPEN_FORWARD_2_IN = 4.0;     // forward after lift UP / intake stop, before the shift left
     public static double OPEN_SHIFT_LEFT_IN = 20.0;
 
@@ -204,7 +203,6 @@ public class Auto1RedCamera extends LinearOpMode {
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // 8. forward
         holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // 9. wait
         liftUp(intakeLiftRight);                                              // 10. lift UP (after the wait)
-        holdFlywheel(rpm, OPEN_WAIT_2_SEC, "Waiting after lift UP");          //     wait 0.5 s after the lift
         // (the intake is NOT stopped here: it keeps running at full power)
         // Turret MOTOR turns 35 deg to the RIGHT so the camera has a better view of the AprilTags. Auto-aim stops and the turret holds this angle.
         // Its original angle is remembered, so it can be put back exactly there after the search.
