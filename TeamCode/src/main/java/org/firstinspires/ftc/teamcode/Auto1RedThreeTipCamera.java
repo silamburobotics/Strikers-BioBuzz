@@ -23,8 +23,8 @@ import com.qualcomm.robotcore.util.Range;
  *   -> lift DOWN -> forward 7 -> wait 0.5 -> back 2 -> wait 0.5 -> lift UP -> stop intake -> turret 35 deg right -> forward 5 -> shift left 16 -> start intake -> look for a RED AprilTag during that move (up to 12 s from its start).
  * Found:     flywheel +70 RPM -> gate open, wait 2 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 34 -> gate open, wait 2 -> gate closed
- *   -> intake off -> back 60 -> shift right 18 -> turret back to its original angle.
- * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
+ *   -> intake off -> turret back to its original angle -> back 60 -> shift right 18.
+ * Not found: intake off -> turret back to its original angle -> back 75 -> shift right 18.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery).
  */
@@ -267,15 +267,15 @@ public class Auto1RedThreeTipCamera extends LinearOpMode {
             gate.setPosition(StrikersConfig.CLOSED_POSITION);
             gateIsOpen = false;
             setIntake(false);                                  // intake off
+            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn (moves during the next two moves)
             moveAlongHeading(drive, -F_BACK_3_IN);             // back 60
             shiftSideways(drive, -F_SHIFT_RIGHT_4_IN);         // shift right 18
-            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn
         } else {
             // ---------- Tag NOT found ----------
             setIntake(false);                                  // intake off
+            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn (moves during the next two moves)
             moveAlongHeading(drive, -N_BACK_IN);               // back 75
             shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 18
-            if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn
         }
 
         // Intake and flywheel keep running until the period ends.
