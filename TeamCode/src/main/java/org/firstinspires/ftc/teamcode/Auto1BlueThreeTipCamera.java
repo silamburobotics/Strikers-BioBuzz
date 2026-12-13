@@ -24,7 +24,7 @@ import com.qualcomm.robotcore.util.Range;
  * Found:     flywheel +70 RPM -> gate open, wait 2 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 1 -> back 12 -> lift UP -> turn anticlockwise 90 -> forward 34 -> gate open, wait 2 -> gate closed
  *   -> intake off -> back 60 -> shift right 18 -> turret back to its original angle.
- * Not found: intake off -> back 60 -> shift right 18 -> turret back to its original angle.
+ * Not found: intake off -> back 75 -> shift right 18 -> turret back to its original angle.
  * The turret auto-aims at the MIDDLE of the blue LEFT (39,40) and RIGHT (43,44) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM is fixed at 2350 in this file (not from the battery).
  */
@@ -81,7 +81,7 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
     public static double F_SHIFT_RIGHT_4_IN = 18.0;
 
     // Tag NOT found (intake off, then the same exit moves as the end of the found path)
-    public static double N_BACK_IN = 60.0;
+    public static double N_BACK_IN = 75.0;
     public static double N_SHIFT_RIGHT_2_IN = 18.0;
 
     private DcMotorEx shooter1;
@@ -273,7 +273,7 @@ public class Auto1BlueThreeTipCamera extends LinearOpMode {
         } else {
             // ---------- Tag NOT found ----------
             setIntake(false);                                  // intake off
-            moveAlongHeading(drive, -N_BACK_IN);               // back 60
+            moveAlongHeading(drive, -N_BACK_IN);               // back 75
             shiftSideways(drive, -N_SHIFT_RIGHT_2_IN);         // shift right 18
             if (turret != null) manualTurretAngle = originalTurretAngle; // turret MOTOR goes back to the angle it had before the 35 deg right turn
         }

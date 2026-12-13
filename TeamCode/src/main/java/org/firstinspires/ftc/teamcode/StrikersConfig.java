@@ -54,7 +54,7 @@ public class StrikersConfig {
     // --- Flywheel Motors Configuration ---
     public static String MOTOR_1_NAME = "flyWheel1";
     public static String MOTOR_2_NAME = "flyWheel2";
-    public static double FLYWHEEL_OPEN_RPM = 2600.0;     // Manual RPM when shifter is OPEN / Nectar mode
+    public static double FLYWHEEL_OPEN_RPM = 2650.0;     // Manual RPM when shifter is OPEN / Nectar mode
     public static boolean DASHBOARD_ENABLED = false;    // COMPETITION: false = no Dashboard telemetry, no Dashboard camera stream (faster loop). true = for tuning at the pit/practice.
     public static boolean TELEMETRY_ENABLED = false;     // COMPETITION: false = the driver station telemetry is sent only about once a minute (almost off). true = normal telemetry for tuning/testing.
     public static boolean USE_DISTANCE_RPM = false;      // false = fixed RPM (open/closed values below/above). true = add 6 RPM per inch of tag distance in teleop.
