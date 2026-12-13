@@ -30,8 +30,8 @@ import com.qualcomm.robotcore.util.Range;
  *   turret back to 0 -> shift left 28 -> wait until steady -> gate open (2350 RPM), 1 s -> gate closed -> shift right 26
  *   -> back 34 -> turn -90 -> lifts DOWN -> forward 10 -> wait 1 -> back 12 -> lifts UP -> shift right 50 -> forward 16.
  * RED tag NOT seen = hive TIPPED:
- *   turret back to 0 -> back 115 -> turn 90 + turn 90 (180) -> turret N_TURRET_DEG (28 deg LEFT) -> wait until steady
- *   -> gate open, shoot 1.5 s -> back 30 (gate still open) -> shift left 15.
+ *   turret back to 0 -> back 115 -> turn 180 -> turret N_TURRET_DEG (38 deg LEFT) -> wait until steady
+ *   -> gate open, shoot 2 s -> back 30 (gate still open) -> shift left 15 -> turret back to 0.
  * Turn sign ON THIS ROBOT: - = LEFT (anticlockwise), + = RIGHT (clockwise). Turret: + = LEFT, - = RIGHT.
  * Turret must start CENTERED. Intake and flywheel run to the end.
  */
@@ -59,7 +59,7 @@ public class Auto2TipRedCorner extends LinearOpMode {
 
     public static double SHOOT_WAIT_SEC = 1.0;                // first shot: gate open this long
     public static double F_GATE_WAIT_SEC = 1.0;               // 2nd shot (tag found): gate open this long
-    public static double TIPPED_SHOOT_SEC = 1.5;              // tipped shot: gate open this long
+    public static double TIPPED_SHOOT_SEC = 2.0;              // tipped shot: gate open this long
 
     // ================= TRAVEL =================
     // Opening
@@ -87,8 +87,8 @@ public class Auto2TipRedCorner extends LinearOpMode {
 
     // RED tag NOT found (hive TIPPED)
     public static double N_BACK_IN = 115.0;
-    public static double N_TURN_DEG = 90.0;                   // done TWICE (2 x 90 = 180)
-    public static double N_TURRET_DEG = 28.0;                 // was 20. turret fixed at this angle for the tipped shot (+ = LEFT)
+    public static double N_TURN_DEG = 180.0;                  // ONE turn of 180 (was two 90 turns)
+    public static double N_TURRET_DEG = 38.0;                 // was 20. turret fixed at this angle for the tipped shot (+ = LEFT)
     public static double N_BACK_GATE_OPEN_IN = 30.0;          // move BACK with the gate still open, after the tipped shot
     public static double N_SHIFT_LEFT_END_IN = 15.0;          // shift LEFT at the very end (gate still open)
     public static double N_WAIT_SEC = 1.0;
@@ -244,14 +244,14 @@ public class Auto2TipRedCorner extends LinearOpMode {
             double tippedRPM = rpm + TIPPED_SHOT_RPM_OFFSET;
             turretHoldDeg = 0.0;                                              // turret back to center
             moveAlongHeading(drive, -N_BACK_IN, tippedRPM);                   // back 115
-            turnDegrees(drive, N_TURN_DEG, tippedRPM);                        // turn 90 (1 of 2)
-            turnDegrees(drive, N_TURN_DEG, tippedRPM);                        // turn 90 (2 of 2) = 180 total
-            turretHoldDeg = N_TURRET_DEG;                                     // turret fixed at N_TURRET_DEG (28 deg LEFT) for this shot
+            turnDegrees(drive, N_TURN_DEG, tippedRPM);                        // turn 180 (one turn)
+            turretHoldDeg = N_TURRET_DEG;                                     // turret fixed at N_TURRET_DEG (38 deg LEFT) for this shot
             waitForFlywheelReady(tippedRPM, READY_TIMEOUT_SEC, "Tipped: recovering speed");
             gate.setPosition(StrikersConfig.OPEN_POSITION);
             holdFlywheel(tippedRPM, TIPPED_SHOOT_SEC, "Tipped: shooting");
             moveAlongHeading(drive, -N_BACK_GATE_OPEN_IN, tippedRPM);         // back 30 (gate still open)
             shiftSideways(drive, N_SHIFT_LEFT_END_IN, tippedRPM);             // shift left 15 (gate still open)
+            turretHoldDeg = 0.0;                                              // last step: turret back to 0 (held in every loop from here on)
         }
         vision.stop();
 
