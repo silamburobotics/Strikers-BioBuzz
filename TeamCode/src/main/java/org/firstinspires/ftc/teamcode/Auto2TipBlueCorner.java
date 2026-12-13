@@ -23,15 +23,15 @@ import com.qualcomm.robotcore.util.Range;
  * The ROBOT never turns 45 deg: only the TURRET turns (35 deg right) so the camera can see the tags.
  *
  * Opening: flywheel on (gate CLOSED) -> back 2 -> wait until steady -> gate open + intake, shoot 1 s -> gate closed
- *   -> back 8 -> shift right 50 (lifts go DOWN at the start of the shift) -> forward 7 -> lifts UP -> wait 1 -> stop intake
- *   -> turret 35 deg RIGHT -> forward 4 -> shift left 20 while looking for a BLUE tag (window TIP_CHECK_SEC from the
+ *   -> back 8 -> shift right 50 (lifts go DOWN at the start of the shift) -> forward 7 -> wait 0.5 -> back 2 -> wait 0.5 -> lifts UP -> stop intake
+ *   -> turret 35 deg RIGHT -> forward 5 -> shift left 20 while looking for a BLUE tag (window TIP_CHECK_SEC from the
  *   start of the shift) -> intake on.
  * BLUE tag SEEN = hive NOT tipped:
  *   turret back to 0 -> shift left 28 -> wait until steady -> gate open (2350 RPM), 1 s -> gate closed -> shift right 26
  *   -> back 34 -> turn -90 -> lifts DOWN -> forward 10 -> wait 1 -> back 12 -> lifts UP -> shift right 50 -> forward 16.
  * BLUE tag NOT seen = hive TIPPED:
  *   turret back to 0 -> back 115 -> turn 180 -> turret N_TURRET_DEG (38 deg LEFT) -> wait until steady
- *   -> gate open, shoot 2 s -> back 30 (gate still open) -> shift left 15 -> turret back to 0.
+ *   -> gate open, shoot 4 s -> back 30 (gate still open) -> shift left 15 -> turret back to 0.
  * Turn sign ON THIS ROBOT: - = LEFT (anticlockwise), + = RIGHT (clockwise). Turret: + = LEFT, - = RIGHT.
  * Turret must start CENTERED. Intake and flywheel run to the end.
  */
@@ -59,7 +59,7 @@ public class Auto2TipBlueCorner extends LinearOpMode {
 
     public static double SHOOT_WAIT_SEC = 1.0;                // first shot: gate open this long
     public static double F_GATE_WAIT_SEC = 1.0;               // 2nd shot (tag found): gate open this long
-    public static double TIPPED_SHOOT_SEC = 2.0;              // tipped shot: gate open this long
+    public static double TIPPED_SHOOT_SEC = 4.0;              // tipped shot: gate open this long
 
     // ================= TRAVEL (Strikers Auto1BlueCamera) =================
     // Opening
@@ -68,9 +68,11 @@ public class Auto2TipBlueCorner extends LinearOpMode {
     public static double OPEN_SHIFT_RIGHT_IN = 50.0;
     public static boolean LIFT_DOWN_WITH_SHIFT = true;        // true = lifts go DOWN at the START of the shift right
     public static double OPEN_FORWARD_IN = 7.0;
-    public static double OPEN_WAIT_SEC = 1.0;
+    public static double OPEN_WAIT_SEC = 0.5;                 // wait after the forward move
+    public static double OPEN_NUDGE_BACK_IN = 2.0;            // small move back before the lifts go UP
+    public static double OPEN_WAIT_2_SEC = 0.5;               // wait after that small move back, before the lifts UP
     public static double SEARCH_TURRET_DEG = -35.0;           // turret turns this far (- = RIGHT) so the camera sees the tags
-    public static double OPEN_FORWARD_2_IN = 4.0;             // forward after lifts UP / intake stop, before the shift left
+    public static double OPEN_FORWARD_2_IN = 5.0;             // forward after lifts UP / intake stop, before the shift left
     public static double OPEN_SHIFT_LEFT_IN = 20.0;           // the tag search runs during this shift
     public static double TIP_CHECK_SEC = 2.0;                 // tag search window, from the START of the shift left
 
@@ -199,11 +201,13 @@ public class Auto2TipBlueCorner extends LinearOpMode {
         shiftSideways(drive, -OPEN_SHIFT_RIGHT_IN);                           // shift right 50
         if (!LIFT_DOWN_WITH_SHIFT) liftDown(intakeLiftLeft, intakeLiftRight);
         moveAlongHeading(drive, OPEN_FORWARD_IN);                             // forward 7 (garden pick)
+        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // wait 0.5
+        moveAlongHeading(drive, -OPEN_NUDGE_BACK_IN);                         // back 2
+        holdFlywheel(rpm, OPEN_WAIT_2_SEC, "Waiting");                        // wait 0.5
         liftUp(intakeLiftLeft, intakeLiftRight);                              // lifts UP
-        holdFlywheel(rpm, OPEN_WAIT_SEC, "Waiting");                          // wait 1
         intake.setPower(0.0);                                                 // stop intake
         turretHoldDeg = SEARCH_TURRET_DEG;                                    // TURRET 35 right (robot does NOT turn)
-        moveAlongHeading(drive, OPEN_FORWARD_2_IN);                           // forward 4
+        moveAlongHeading(drive, OPEN_FORWARD_2_IN);                           // forward 5
 
         // Shift left 20, looking for a BLUE tag WHILE driving (window starts now)
         ElapsedTime searchTimer = new ElapsedTime();
