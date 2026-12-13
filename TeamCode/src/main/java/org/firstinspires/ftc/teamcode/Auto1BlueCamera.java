@@ -22,7 +22,7 @@ import com.qualcomm.robotcore.util.Range;
  * Opening: flywheel on (gate open, 2350 RPM) -> back 1 -> wait until at speed (max 1) -> intake on at full power, wait 1.5 -> back 9 -> gate closed -> shift right 50
  *   -> lift DOWN -> forward 7 -> wait 0.5 -> back 1 -> wait 0.5 -> lift UP -> turret 35 deg right -> forward 4 -> shift left 20 -> start intake -> look for a BLUE AprilTag during that move (up to 2 s from its start).
  * Found:     turret 35 deg back left -> shift left 28 -> gate open, wait 1 -> shift right 34 -> gate closed -> back 34 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 1 -> back 12 -> lift UP -> shift right 50 -> forward 16.
+ *   -> wait 1 -> back 12 -> lift UP -> shift right 44 -> forward 16.
  * Not found: turret 35 deg back left -> flywheel -30 RPM -> back 95 -> shift left 16 -> turn 180 -> turret motor to 25 deg left (no auto-aim) -> lift DOWN -> forward 19 -> gate open, wait 1.5 -> forward 5 -> gate open, wait 1.5
  *   -> back 3 -> forward 3 (shake) -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * During the search the turret is held 35 deg right (no auto-aim) so the camera sees the tags; after that the turret is held at its original angle.
@@ -76,7 +76,7 @@ public class Auto1BlueCamera extends LinearOpMode {
     public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 1.0;
     public static double F_BACK_2_IN = 12.0;
-    public static double F_SHIFT_RIGHT_2_IN = 50.0;
+    public static double F_SHIFT_RIGHT_2_IN = 44.0;
     public static double F_FORWARD_2_IN = 16.0;
 
     // Tag NOT found
