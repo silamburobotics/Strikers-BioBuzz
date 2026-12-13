@@ -77,13 +77,13 @@ MecanumDrive {
 
         // path profile parameters (in inches)
         // reduced 15% from the original 50 / -30 / 50 (autonomous only; the teleops do not use this class)
-        public double maxWheelVel = 50.0;          // was 42.5
-        public double minProfileAccel = -35.0;     // was -25.5 (slow down harder so the faster speed still stops on target)
-        public double maxProfileAccel = 50.0;      // was 42.5
+        public double maxWheelVel = 52.0;          // was 50.0 (originally 42.5). The motors run out of voltage near ~55, so this goes up only a little
+        public double minProfileAccel = -45.0;     // was -35.0 (originally -25.5). Slow down harder so the faster speed still stops on target
+        public double maxProfileAccel = 60.0;      // was 50.0 (originally 42.5). Most moves are short, so faster acceleration saves the most time
 
         // turn profile parameters (in radians), reduced 15% from the original Math.PI
-        public double maxAngVel = Math.PI * 1.0;   // was PI * 0.85 (shared with path)
-        public double maxAngAccel = Math.PI * 1.0;  // was PI * 0.85
+        public double maxAngVel = Math.PI * 1.1;   // was PI * 1.0 (originally PI * 0.85) (shared with path)
+        public double maxAngAccel = Math.PI * 1.2;  // was PI * 1.0 (originally PI * 0.85)
 
         // path controller gains
         public double axialGain = 4.0;
